@@ -14,7 +14,7 @@ function LegalLayout({ children, title }: LegalLayoutProps) {
       <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4 py-10">
         <header className="border-border flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-center sm:justify-between">
           <Link
-            to="/login"
+            to="/"
             className="flex items-center gap-2 text-lg font-semibold tracking-tight"
           >
             {PRODUCT_NAME}

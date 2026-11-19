@@ -6,33 +6,15 @@ import {
   CardTitle
 } from '@repo/ui-web/components/card'
 import { Link } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
-import { useState } from 'react'
 
 import { AuthShell } from '#components/auth/auth-shell'
 import { GoogleMark } from '#components/auth/google-mark'
-import { signInAsDemo, startGoogleSignIn } from '#lib/auth-oauth'
 
 const DEMO_CONFIGURED =
   !!import.meta.env.VITE_DEMO_USER_EMAIL &&
   !!import.meta.env.VITE_DEMO_USER_PASSWORD
 
 function LoginPage() {
-  const [isPending, setIsPending] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-
-  async function handleGoogleSignIn() {
-    setIsPending(true)
-    setErrorMessage(null)
-
-    const { error } = await startGoogleSignIn()
-
-    if (error) {
-      setErrorMessage(error.message)
-      setIsPending(false)
-    }
-  }
-
   return (
     <AuthShell>
       <Card className="mx-auto w-full max-w-md rounded-2xl">
@@ -43,18 +25,16 @@ function LoginPage() {
           <Button
             type="button"
             size="lg"
-            className="bg-foreground text-background hover:bg-foreground/90 hover:text-background w-full"
-            disabled={isPending}
-            onClick={() => {
-              void handleGoogleSignIn()
-            }}
+            className="bg-foreground/50 text-background w-full cursor-not-allowed opacity-60"
+            disabled
           >
-            {isPending ? <Loader2 className="animate-spin" /> : <GoogleMark />}
+            <GoogleMark />
             Continue with Google
           </Button>
-          {errorMessage ? (
-            <p className="text-destructive text-sm">{errorMessage}</p>
-          ) : null}
+          <p className="text-muted-foreground text-center text-xs">
+            Sign-in is disabled while live services are offline to save server
+            costs.
+          </p>
           {DEMO_CONFIGURED ? <DemoSignIn /> : null}
           <p className="text-muted-foreground text-center text-xs leading-relaxed">
             By continuing, you agree to our{' '}
@@ -80,19 +60,6 @@ function LoginPage() {
 }
 
 function DemoSignIn() {
-  const [isPending, setIsPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function handleDemoSignIn() {
-    setIsPending(true)
-    setError(null)
-    const { error: signInError } = await signInAsDemo()
-    if (signInError) {
-      setError(signInError.message)
-      setIsPending(false)
-    }
-  }
-
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -104,22 +71,15 @@ function DemoSignIn() {
       </div>
       <button
         type="button"
-        disabled={isPending}
-        className="bg-demo/10 text-demo-foreground border-demo/40 hover:bg-demo/20 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-60"
-        onClick={() => {
-          void handleDemoSignIn()
-        }}
+        disabled
+        className="bg-demo/10 text-demo-foreground border-demo/40 flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold opacity-50"
       >
-        {isPending ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <span className="text-base leading-none">🧪</span>
-        )}
+        <span className="text-base leading-none">🧪</span>
         Continue as demo user to explore
       </button>
-      {error ? (
-        <p className="text-destructive text-center text-xs">{error}</p>
-      ) : null}
+      <p className="text-muted-foreground text-center text-xs">
+        Demo access is temporarily disabled while live services are offline.
+      </p>
     </div>
   )
 }

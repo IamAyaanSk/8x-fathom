@@ -5,7 +5,8 @@
   "description": "Standalone seed/migration scripts for 8x Fathom — run independently, not part of the monorepo build.",
   "type": "module",
   "scripts": {
-    "copy-demo-seed": "tsx copy-demo-seed.ts"
+    "copy-demo-seed": "tsx copy-demo-seed.ts",
+    "replicate-db": "tsx replicate-db.ts"
   },
   "dependencies": {
     "pg": "^8.13.3"

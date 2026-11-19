@@ -62,24 +62,23 @@ function LandingNavbar({ isAuthenticated }: LandingNavbarProps) {
             </Link>
           ) : (
             <>
-              <Link
-                to="/login"
-                className={cn(
-                  buttonVariants({ variant: 'ghost', size: 'sm' }),
-                  'text-muted-foreground hover:text-foreground text-sm'
-                )}
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled
+                className="text-muted-foreground cursor-not-allowed text-sm opacity-50"
+                title="Sign in is disabled while live services are offline"
               >
                 Sign in
-              </Link>
-              <Link
-                to="/login"
-                className={cn(
-                  buttonVariants({ size: 'sm' }),
-                  'bg-primary text-primary-foreground hover:bg-primary/90 shadow-[0_0_18px_-3px_rgba(56,189,248,0.35)] font-semibold px-4 transition-all'
-                )}
+              </Button>
+              <Button
+                size="sm"
+                disabled
+                className="bg-primary/50 text-primary-foreground cursor-not-allowed px-4 font-semibold opacity-50"
+                title="Sign up is disabled while live services are offline"
               >
                 Get started
-              </Link>
+              </Button>
             </>
           )}
         </div>
@@ -96,15 +95,14 @@ function LandingNavbar({ isAuthenticated }: LandingNavbarProps) {
               Dashboard
             </Link>
           ) : (
-            <Link
-              to="/login"
-              className={cn(
-                buttonVariants({ size: 'xs' }),
-                'bg-primary text-primary-foreground font-semibold'
-              )}
+            <Button
+              size="xs"
+              disabled
+              className="bg-primary/50 text-primary-foreground cursor-not-allowed font-semibold opacity-50"
+              title="Sign up is disabled while live services are offline"
             >
               Get started
-            </Link>
+            </Button>
           )}
           <Button
             type="button"
@@ -155,30 +153,22 @@ function LandingNavbar({ isAuthenticated }: LandingNavbarProps) {
                 </Link>
               ) : (
                 <div className="flex flex-col gap-2">
-                  <Link
-                    to="/login"
-                    onClick={() => {
-                      setMobileMenuOpen(false)
-                    }}
-                    className={cn(
-                      buttonVariants({ variant: 'outline' }),
-                      'w-full justify-center'
-                    )}
+                  <Button
+                    variant="outline"
+                    disabled
+                    className="w-full cursor-not-allowed justify-center opacity-50"
+                    title="Sign in is disabled while live services are offline"
                   >
                     Sign in
-                  </Link>
-                  <Link
-                    to="/login"
-                    onClick={() => {
-                      setMobileMenuOpen(false)
-                    }}
-                    className={cn(
-                      buttonVariants({ variant: 'default' }),
-                      'bg-primary text-primary-foreground hover:bg-primary/90 w-full justify-center font-semibold'
-                    )}
+                  </Button>
+                  <Button
+                    variant="default"
+                    disabled
+                    className="bg-primary/50 text-primary-foreground hover:bg-primary/50 w-full cursor-not-allowed justify-center font-semibold opacity-50"
+                    title="Sign up is disabled while live services are offline"
                   >
                     Get started
-                  </Link>
+                  </Button>
                 </div>
               )}
             </div>

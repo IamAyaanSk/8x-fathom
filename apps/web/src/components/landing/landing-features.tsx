@@ -1,4 +1,4 @@
-import { buttonVariants } from '@repo/ui-web/components/button'
+import { Button, buttonVariants } from '@repo/ui-web/components/button'
 import { cn } from '@repo/ui-web/lib/utils'
 import { Link } from '@tanstack/react-router'
 
@@ -169,16 +169,15 @@ function LandingFeatures({ isAuthenticated }: LandingFeaturesProps) {
                 Go to your dashboard
               </Link>
             ) : (
-              <Link
-                to="/login"
-                className={cn(
-                  buttonVariants({ size: 'default' }),
-                  'bg-primary text-primary-foreground hover:bg-primary/90 shadow-[0_0_28px_-4px_rgba(56,189,248,0.5)] hover:shadow-[0_0_36px_-2px_rgba(56,189,248,0.65)] flex items-center gap-2.5 font-semibold px-8 h-12 rounded-xl transition-all'
-                )}
+              <Button
+                size="default"
+                disabled
+                className="bg-primary/50 text-primary-foreground flex h-12 cursor-not-allowed items-center gap-2.5 rounded-xl px-8 font-semibold opacity-60"
+                title="Sign up is disabled while live services are offline"
               >
                 <GoogleMark />
                 Start free with Google
-              </Link>
+              </Button>
             )}
           </div>
         </div>

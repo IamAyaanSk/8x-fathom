@@ -7,7 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-
 model User {
   id            String    @id
   name          String
@@ -100,47 +99,47 @@ model CalendarWatch {
   resourceId   String
   channelToken String
   expiration   DateTime
-  syncToken    String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@map("calendar_watch")
 }
 
 model Meeting {
-  id                 String               @id @default(cuid())
-  userId             String
-  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  googleEventId      String               @unique
-  title              String
-  startTime          DateTime
-  endTime            DateTime
-  meetingUrl         String
-  htmlLink           String?
-  baasBotId          String?
-  baasStatus         BaasBotStatus?
-  processingStatus   ProcessingStatus     @default(idle)
-  shareSlug          String?              @unique
-  recordingR2Key     String?
-  transcriptR2Key    String?
-  chatMessagesR2Key  String?
-  baasSignedArtifactUrls Json?
-  artifactsImportedAt    DateTime?
-  recordingStartedAt     DateTime?
-  summary                String?
-  actionItemsExtractedAt DateTime?
-  chatMessagesIngestedAt       DateTime?
+  id                              String               @id @default(cuid())
+  userId                          String
+  user                            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  googleEventId                   String
+  title                           String
+  startTime                       DateTime
+  endTime                         DateTime
+  meetingUrl                      String
+  htmlLink                        String?
+  baasBotId                       String?
+  baasStatus                      BaasBotStatus?
+  processingStatus                ProcessingStatus     @default(idle)
+  shareSlug                       String?              @unique
+  recordingR2Key                  String?
+  transcriptR2Key                 String?
+  chatMessagesR2Key               String?
+  baasSignedArtifactUrls          Json?
+  artifactsImportedAt             DateTime?
+  recordingStartedAt              DateTime?
+  summary                         String?
+  actionItemsExtractedAt          DateTime?
+  chatMessagesIngestedAt          DateTime?
   transcriptEmbeddingsExtractedAt DateTime?
   processingLeaseExpiresAt        DateTime?
-  highlights             Highlight[]
-  scratchpadEntries  ScratchpadEntry[]
-  actionItems        ActionItem[]
-  transcriptChunks   TranscriptChunk[]
-  participants       MeetingParticipant[]
-  chatMessages       MeetingChatMessage[]
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
+  highlights                      Highlight[]
+  scratchpadEntries               ScratchpadEntry[]
+  actionItems                     ActionItem[]
+  transcriptChunks                TranscriptChunk[]
+  participants                    MeetingParticipant[]
+  chatMessages                    MeetingChatMessage[]
+  createdAt                       DateTime             @default(now())
+  updatedAt                       DateTime             @updatedAt
 
+  @@unique([googleEventId, userId])
   @@index([userId])
   @@index([userId, startTime])
   @@index([processingStatus])
@@ -162,15 +161,15 @@ model MeetingParticipant {
 }
 
 model MeetingChatMessage {
-  id             String   @id @default(cuid())
-  meetingId      String
-  meeting        Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  baasMessageId  String
-  senderName     String
-  baasSenderId   Int?
-  text           String
-  sentAt         DateTime
-  createdAt      DateTime @default(now())
+  id            String   @id @default(cuid())
+  meetingId     String
+  meeting       Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  baasMessageId String
+  senderName    String
+  baasSenderId  Int?
+  text          String
+  sentAt        DateTime
+  createdAt     DateTime @default(now())
 
   @@unique([meetingId, baasMessageId])
   @@index([meetingId])
@@ -220,15 +219,15 @@ model ActionItem {
 }
 
 model TranscriptChunk {
-  id        String                       @id @default(cuid())
+  id        String                @id @default(cuid())
   meetingId String
-  meeting   Meeting                      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meeting   Meeting               @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   startSec  Int
   endSec    Int
   speaker   String?
   text      String
   embedding Unsupported("vector")
-  createdAt DateTime                     @default(now())
+  createdAt DateTime              @default(now())
 
   @@index([meetingId])
   @@map("transcript_chunk")

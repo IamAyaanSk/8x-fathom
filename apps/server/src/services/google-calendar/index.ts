@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
 import { prisma } from '@repo/db'
-import { cancelJoiningBotForDeletedCalendarEvent } from '@repo/meeting-dispatch'
+import { createMeetingBaasClient } from '@repo/meeting-dispatch'
+import { getMeetingUiStatus } from '@repo/shared-utils/meeting'
 import { calendar_v3, google } from 'googleapis'
 import { DateTime } from 'luxon'
 
@@ -93,8 +94,7 @@ async function setupCalendarWatch(userId: string) {
       channelId,
       resourceId: validatedResponse.resourceId,
       channelToken: randomUUID(),
-      expiration: validatedResponse.expiration,
-      syncToken: existingCalendarWatch?.syncToken ?? null
+      expiration: validatedResponse.expiration
     },
     update: {
       channelId,
@@ -131,7 +131,6 @@ async function _runCalendarSync(userId: string) {
       timeMax: syncWindowEnd.toJSDate().toISOString()
     })
 
-    // TODO: Validate with zod in future
     if (data.items) events.push(...data.items)
     pageToken = data.nextPageToken ?? undefined
   } while (pageToken)
@@ -150,7 +149,7 @@ async function _runCalendarSync(userId: string) {
     const { id, summary, start, end, htmlLink } = validatedEvent.data
 
     await prisma.meeting.upsert({
-      where: { userId, googleEventId: id },
+      where: { googleEventId_userId: { googleEventId: id, userId } },
       create: {
         userId,
         googleEventId: id,
@@ -182,23 +181,46 @@ async function _runCalendarSync(userId: string) {
         lt: syncWindowEnd.toJSDate()
       }
     },
-    select: { googleEventId: true, baasBotId: true }
+    select: { id: true, googleEventId: true, baasBotId: true, baasStatus: true }
   })
 
   for (const meeting of existingMeetingsInWindow) {
-    if (!validGoogleEventIds.has(meeting.googleEventId)) {
-      await cancelJoiningBotForDeletedCalendarEvent({
-        userId,
-        googleEventId: meeting.googleEventId,
-        meetingBaasApiKey: env.MEETINGBAAS_API_KEY
+    if (validGoogleEventIds.has(meeting.googleEventId)) continue
+
+    if (meeting.baasBotId) {
+      const uiPhase = getMeetingUiStatus({
+        baasStatus: meeting.baasStatus,
+        processingStatus: 'idle'
       })
 
-      if (!meeting.baasBotId) {
-        await prisma.meeting.deleteMany({
-          where: { userId, googleEventId: meeting.googleEventId }
-        })
-      }
+      // Bot is past the joining stage, so keep the meeting and its recordings
+      if (
+        uiPhase !== 'starting_soon' &&
+        uiPhase !== 'joining' &&
+        uiPhase !== 'in_waiting_room'
+      )
+        continue
+
+      const client = createMeetingBaasClient(env.MEETINGBAAS_API_KEY)
+      const leaveResult = await client.leaveBot({
+        bot_id: meeting.baasBotId
+      })
+
+      if (!leaveResult.success)
+        console.error(
+          `Bot failed to leave a deleted event ${meeting.id} ${JSON.stringify(leaveResult, null, 2)}`
+        )
     }
+
+    // TODO: soft delete events
+    await prisma.meeting.delete({
+      where: {
+        googleEventId_userId: {
+          userId,
+          googleEventId: meeting.googleEventId
+        }
+      }
+    })
   }
 
   await prisma.calendarWatch

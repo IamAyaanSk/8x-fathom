@@ -69,7 +69,9 @@ function calendarPlugin(): BetterAuthPlugin {
           }
 
           if (resourceState === 'sync' || resourceState === 'exists') {
-            void syncCalendarEvents(watch.userId)
+            void syncCalendarEvents(watch.userId).catch((error) =>
+              console.error(`Error during syncing events via webhook`, error)
+            )
           }
 
           return ctx.json({ ok: true })

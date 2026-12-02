@@ -14,3 +14,4 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0006](0006-demo-account.md)            | Read-only demo account                             | Accepted |
 | [0007](0007-ai-providers.md)            | Workers AI in prod, LM Studio in dev               | Accepted |
 | [0008](0008-archive-overlay.md)         | Archive overlay after shutdown                     | Accepted |
+| [0009](0009-per-user-meeting-uniqueness.md) | Meeting uniqueness per user and event           | Accepted |

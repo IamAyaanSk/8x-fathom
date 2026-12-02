@@ -1,6 +1,7 @@
 {
   "$schema": "https://v2-10-5.turborepo.dev/schema.json",
   "ui": "tui",
+  "concurrency": "13",
   "globalEnv": [
     "DATABASE_URL",
     "DATABASE_URL_UNPOOLED",

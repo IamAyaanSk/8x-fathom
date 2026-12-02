@@ -1,0 +1,83 @@
+# Architecture
+
+AI meeting notetaker. A bot joins the user's calendar meetings, records them, and the app serves playback, an AI summary, action items and RAG Q&A over the transcript.
+
+## System
+
+```
+web (Vite SPA) ──/api──▶ server (Express) ──▶ Postgres + pgvector ◀── worker (Express + cron)
+                          │  ▲                                          │
+                 Google Calendar  MeetingBaas webhooks          MeetingBaas API, R2, LLM
+```
+
+| App           | Role                                                                   | Entry           |
+| ------------- | ---------------------------------------------------------------------- | --------------- |
+| `apps/web`    | SPA: landing, meetings list, playback, live companion, share, Q&A chat | `src/main.tsx`  |
+| `apps/server` | REST `/api/v1`, Better Auth `/api/auth`, webhooks `/api/webhooks`      | `src/server.ts` |
+| `apps/worker` | Cron ticks: dispatch, reconcile, import, AI processing                 | `src/server.ts` |
+
+## Stack
+
+| Layer    | Choice                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------- |
+| Monorepo | pnpm 11 workspaces + catalog, Turborepo, Node ≥ 22, ESM, TypeScript 6                        |
+| Web      | React 19 (Compiler), Vite 8, TanStack Router + Query, Tailwind 4, shadcn on `@base-ui/react` |
+| API      | Express 5, Zod 4, Better Auth 1.7 (Prisma adapter)                                           |
+| Data     | Postgres (Neon) + pgvector, Prisma 7 (`PrismaPg` adapter)                                    |
+| Storage  | Cloudflare R2 via `@aws-sdk/client-s3` + presigner                                           |
+| Capture  | MeetingBaas v2 Bot API (`@meeting-baas/sdk`), Deepgram transcription, Svix webhooks          |
+| AI       | Vercel AI SDK 7: Workers AI (prod), LM Studio (dev), 1024-d embeddings                       |
+| Tooling  | oxlint (type-aware), oxfmt                                                                   |
+
+## Packages
+
+Dependency direction (never import `apps/*` from `packages/*`):
+
+```
+shared-validations → shared-utils → api-contract → api-client → web
+ui-web → web
+db, ai, r2, meeting-dispatch, env → server, worker
+```
+
+| Package                 | Owns                                                                        |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `shared-validations`    | Domain Zod schemas: meeting entities, statuses, MeetingBaas payloads        |
+| `shared-utils`          | Status mapping (`getMeetingUiStatus`), transcript parsing, dates, constants |
+| `api-contract`          | Request/response Zod schemas per endpoint                                   |
+| `api-client`            | Axios fetchers + TanStack Query options/hooks (incl. polling intervals)     |
+| `ui-web`                | UI primitives + `globals.css` theme tokens                                  |
+| `database` (`@repo/db`) | Prisma schema, migrations, client singleton                                 |
+| `meeting-dispatch`      | `createBot` + row-locked dispatch, bot cancel                               |
+| `ai`                    | Models, summary / action-item / assistant agents, embeddings                |
+| `r2`                    | R2 client, upload-from-URL, presigned GET                                   |
+| `env`                   | `unsafeValidateEnv`, `NODE_ENV` helpers                                     |
+
+## Meeting lifecycle
+
+State lives on `Meeting` (`baasStatus` + `processingStatus`); there is no job queue ([ADR 0004](decisions/0004-postgres-as-queue.md)).
+
+1. **Sync**: Google watch ping / Sync now / page load → `services/google-calendar` upserts meetings that have a meeting URL (2-day window).
+2. **Dispatch**: worker `dispatch-bot` → `meeting-dispatch` calls `createBot` at start − 2 min. Manual: `POST /meetings/:id/capture`.
+3. **Status**: MeetingBaas `bot.status_change` webhook → `baasStatus` (`joining` → `in_waiting_room` → `in_call_recording` → `transcribing` → `completed` | `failed`). Worker `reconcile-bot-status` polls as fallback.
+4. **Completed**: `bot.completed` stores signed URLs + participants → `processingStatus: importing`.
+5. **Import**: worker `import-meeting-artifacts` streams to R2 (`meetings/<id>/…`) → `pending`.
+6. **Process**: worker `process-pending-meetings` → chat, summary, action items, embeddings → `ready`.
+7. **Read**: presigned playback URL (1 h), transcript, share via `shareSlug`, RAG via `<=>` on `TranscriptChunk.embedding`.
+
+The UI phase is derived only through `getMeetingUiStatus` in `@repo/shared-utils/meeting`. The web app polls `/meetings/*` with `refetchInterval` and never calls MeetingBaas directly.
+
+## Data model
+
+`packages/database/prisma/schema.prisma`: Better Auth tables (`user`, `session`, `account`, `verification`), `CalendarWatch`, `Meeting`, `MeetingParticipant`, `MeetingChatMessage`, `Highlight`, `ScratchpadEntry`, `ActionItem`, `TranscriptChunk` (`Unsupported("vector")`, raw SQL only).
+
+## Web routes
+
+`apps/web/src/routes/`: `/` landing, `/login`, `/privacy`, `/terms`, `/share/$shareSlug` (public). Behind `_authenticated`: `/meetings/{upcoming,live,my-calls}`, `/meetings/$meetingId` (live view while recording, otherwise Summary / Transcript).
+
+## Runtime & deploy
+
+- Local: `pnpm dev` (web + server; Vite proxies `/api` → `:3000`). Worker: `pnpm --filter worker dev`.
+- Env: validated per app in `src/env.ts`; every var must also be listed in `turbo.json` `globalEnv`.
+- Server / worker: Docker (`apps/*/Dockerfile`, `turbo prune`, `/health`). Web: Vercel, rewriting `/api` to the backend.
+- Currently archived: the backend is offline and the web app shows an overlay ([ADR 0008](decisions/0008-archive-overlay.md)).
+- `scripts/` (standalone npm package): `replicate-db.ts`, `copy-demo-seed.ts`.

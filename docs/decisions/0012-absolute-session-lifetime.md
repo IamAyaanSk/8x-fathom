@@ -1,4 +1,4 @@
-# 0011. Sessions expire 7 days after sign-in
+# 0012. Sessions expire 7 days after sign-in
 
 - **Status:** Accepted
 - **Date:** 2026-12-03

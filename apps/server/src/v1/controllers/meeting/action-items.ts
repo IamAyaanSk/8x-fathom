@@ -42,7 +42,7 @@ const patchMeetingActionItemController = async (
     const existing = await prisma.actionItem.findFirst({
       where: {
         id: actionItemId,
-        meeting: { id: meetingId, userId }
+        meeting: { deletedAt: null, id: meetingId, userId }
       },
       select: { id: true }
     })

@@ -19,6 +19,7 @@ export async function reconcileBotStatus() {
 
     const meetings = await prisma.meeting.findMany({
       where: {
+        deletedAt: null,
         ...(env.DEMO_USER_EMAIL
           ? {
               user: {

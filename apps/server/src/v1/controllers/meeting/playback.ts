@@ -33,7 +33,7 @@ const getMeetingDetailController = async (
     const { meetingId } = validatedParams.data
 
     const meeting = await prisma.meeting.findFirst({
-      where: { id: meetingId, userId },
+      where: { deletedAt: null, id: meetingId, userId },
       select: {
         id: true,
         title: true,
@@ -182,7 +182,7 @@ const getMeetingTranscriptController = async (
     const { meetingId } = validatedParams.data
 
     const meeting = await prisma.meeting.findFirst({
-      where: { id: meetingId, userId },
+      where: { deletedAt: null, id: meetingId, userId },
       select: {
         transcriptR2Key: true
       }

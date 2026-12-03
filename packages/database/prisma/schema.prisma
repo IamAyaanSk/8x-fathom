@@ -130,6 +130,7 @@ model Meeting {
   chatMessagesIngestedAt          DateTime?
   transcriptEmbeddingsExtractedAt DateTime?
   processingLeaseExpiresAt        DateTime?
+  deletedAt                       DateTime?
   highlights                      Highlight[]
   scratchpadEntries               ScratchpadEntry[]
   actionItems                     ActionItem[]

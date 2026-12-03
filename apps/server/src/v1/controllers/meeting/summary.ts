@@ -42,7 +42,7 @@ const postMeetingSummaryGenerateController = async (
     }
 
     const meeting = await prisma.meeting.findFirst({
-      where: { id: meetingId, userId },
+      where: { deletedAt: null, id: meetingId, userId },
       select: {
         id: true,
         title: true,

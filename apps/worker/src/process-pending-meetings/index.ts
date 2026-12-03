@@ -46,6 +46,7 @@ async function _lockPendingMeetingRows(
         )
       )
     )
+    AND m."deletedAt" IS NULL
     ${demoUserFilter}
     ORDER BY m."updatedAt" ASC
     LIMIT ${limit}

@@ -44,7 +44,7 @@ const postMeetingAssistantController = async (
 
     if (meetingId) {
       const meeting = await prisma.meeting.findFirst({
-        where: { id: meetingId, userId },
+        where: { deletedAt: null, id: meetingId, userId },
         select: {
           id: true,
           title: true,
@@ -75,6 +75,7 @@ const postMeetingAssistantController = async (
 
       const readyMeeting = await prisma.meeting.findFirst({
         where: {
+          deletedAt: null,
           userId,
           processingStatus: 'ready',
           transcriptEmbeddingsExtractedAt: {

@@ -16,4 +16,5 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0008](0008-archive-overlay.md)             | Archive overlay after shutdown                     | Accepted |
 | [0009](0009-per-user-meeting-uniqueness.md) | Meeting uniqueness per user and event              | Accepted |
 | [0010](0010-bot-dispatch-lease.md)          | Bot dispatch claims a lease, not a held lock       | Accepted |
-| [0011](0011-meeting-soft-delete.md)         | Meetings are soft deleted via `deletedAt`          | Accepted |
+| [0011](0011-absolute-session-lifetime.md)   | Sessions expire 7 days after sign-in               | Accepted |
+| [0012](0011-meeting-soft-delete.md)         | Meetings are soft deleted via `deletedAt`          | Accepted |

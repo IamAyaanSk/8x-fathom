@@ -92,6 +92,7 @@ async function searchMeetingTranscripts({
     FROM transcript_chunk tc
     INNER JOIN meeting m ON m.id = tc."meetingId"
     WHERE m."userId" = ${userId}
+      AND m."deletedAt" IS NULL
       AND m."processingStatus" = 'ready'
     ORDER BY tc.embedding <=> ${Prisma.raw(`'${vectorLiteral}'::vector`)}
     LIMIT ${DEFAULT_TOP_K}

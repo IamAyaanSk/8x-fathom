@@ -74,6 +74,7 @@ const getMeetingsUpcomingController = async (
 
     const rows = await prisma.meeting.findMany({
       where: {
+        deletedAt: null,
         userId,
         OR: [
           { baasStatus: null },
@@ -112,6 +113,7 @@ const getMeetingsLiveController = async (
 
     const rows = await prisma.meeting.findMany({
       where: {
+        deletedAt: null,
         userId,
         baasStatus: 'in_call_recording'
       },
@@ -142,6 +144,7 @@ const getMeetingsCompletedController = async (
 
     const rows = await prisma.meeting.findMany({
       where: {
+        deletedAt: null,
         userId,
         baasStatus: { not: 'in_call_recording' },
         OR: [

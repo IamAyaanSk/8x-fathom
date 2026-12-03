@@ -50,6 +50,7 @@ const postMeetingHighlightController = async (
 
     const meeting = await prisma.meeting.findFirst({
       where: {
+        deletedAt: null,
         id: meetingId,
         userId
       },
@@ -138,6 +139,7 @@ const patchMeetingHighlightController = async (
     const { meetingId, highlightId } = validatedParams.data
     const meeting = await prisma.meeting.findFirst({
       where: {
+        deletedAt: null,
         id: meetingId,
         userId
       },

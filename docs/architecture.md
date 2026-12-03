@@ -56,7 +56,7 @@ db, ai, r2, meeting-dispatch, env → server, worker
 
 State lives on `Meeting` (`baasStatus` + `processingStatus`); there is no job queue ([ADR 0004](decisions/0004-postgres-as-queue.md)).
 
-1. **Sync**: Google watch ping / Sync now / page load → `services/google-calendar` upserts meetings that have a meeting URL (2-day window).
+1. **Sync**: Google watch ping / Sync now / page load → `services/google-calendar` upserts meetings that have a meeting URL (2-day window). Events gone from Google are soft deleted (`deletedAt`), and every meeting read filters them out ([ADR 0011](decisions/0011-meeting-soft-delete.md)).
 2. **Dispatch**: worker `dispatch-bot` → `meeting-dispatch` calls `createBot` at start − 2 min. Manual: `POST /meetings/:id/capture`.
 3. **Status**: MeetingBaas `bot.status_change` webhook → `baasStatus` (`joining` → `in_waiting_room` → `in_call_recording` → `transcribing` → `completed` | `failed`). Worker `reconcile-bot-status` polls as fallback.
 4. **Completed**: `bot.completed` stores signed URLs + participants → `processingStatus: importing`.

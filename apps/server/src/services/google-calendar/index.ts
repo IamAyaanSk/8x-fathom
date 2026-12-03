@@ -165,7 +165,9 @@ async function _runCalendarSync(userId: string) {
         startTime: start.dateTime,
         endTime: end.dateTime,
         meetingUrl,
-        htmlLink: htmlLink ?? null
+        htmlLink: htmlLink ?? null,
+        // Restores a meeting whose event was deleted and has come back
+        deletedAt: null
       }
     })
 
@@ -175,6 +177,7 @@ async function _runCalendarSync(userId: string) {
 
   const existingMeetingsInWindow = await prisma.meeting.findMany({
     where: {
+      deletedAt: null,
       userId,
       startTime: {
         gte: syncWindowStart.toJSDate(),
@@ -212,14 +215,16 @@ async function _runCalendarSync(userId: string) {
         )
     }
 
-    // TODO: soft delete events
-    await prisma.meeting.delete({
+    // Soft delete keeps the row and its storage keys. The bot was told to
+    // leave, so clear it and a restored event comes back dispatchable.
+    await prisma.meeting.update({
       where: {
         googleEventId_userId: {
           userId,
           googleEventId: meeting.googleEventId
         }
-      }
+      },
+      data: { deletedAt: new Date(), baasBotId: null, baasStatus: null }
     })
   }
 

@@ -17,11 +17,17 @@ const authBaseURL = isProductionEnvironment(env.NODE_ENV)
     }
   : env.BETTER_AUTH_URL
 
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
+
 const auth = betterAuth({
   appName: '8x Fathom',
   secret: env.BETTER_AUTH_SECRET,
   baseURL: authBaseURL,
   trustedOrigins: [env.WEB_ORIGIN],
+  session: {
+    expiresIn: SESSION_MAX_AGE_SECONDS,
+    disableSessionRefresh: true
+  },
   account: {
     skipStateCookieCheck: true
   },

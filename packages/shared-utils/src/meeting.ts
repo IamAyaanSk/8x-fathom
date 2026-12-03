@@ -97,32 +97,6 @@ function getMeetingBotUiLabel(
   return MEETING_BOT_UI_LABELS[status]
 }
 
-type CanDispatchNewBotArgs = {
-  baasStatus: BaasStatusToProcess | null
-  processingStatus: MeetingProcessingStatus
-}
-
-function canDispatchNewBot({
-  processingStatus,
-  baasStatus
-}: CanDispatchNewBotArgs): boolean {
-  if (baasStatus === 'completed') {
-    return false
-  }
-  if (
-    processingStatus === 'importing' ||
-    processingStatus === 'pending' ||
-    processingStatus === 'processing' ||
-    processingStatus === 'ready'
-  ) {
-    return false
-  }
-  if (!baasStatus || baasStatus === 'failed') {
-    return true
-  }
-  return false
-}
-
 function _parseStartMs(startTimeIso: string): number | null {
   const dt = DateTime.fromISO(startTimeIso)
   return dt.isValid ? dt.toMillis() : null
@@ -270,7 +244,6 @@ export {
   getBaasStatusRank,
   getMeetingUiStatus,
   formatMeetingBaasTranscriptForAgent,
-  canDispatchNewBot,
   isParticipantBot,
   isInBotJoiningSoonWindow,
   isMeetingEnded,

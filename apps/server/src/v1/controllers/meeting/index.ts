@@ -224,10 +224,7 @@ const postMeetingCaptureController = async (
       dispatched = await dispatchBotForMeeting({
         meetingId,
         userId,
-        mode: 'capture',
         meetingBaasApiKey: env.MEETINGBAAS_API_KEY,
-        callbackBaseUrl: env.BASE_URL,
-        webhookSecret: env.MEETINGBAAS_WEBHOOK_SECRET,
         transcriptionApiKey: env.DEEPGRAM_API_KEY
       })
     } catch (error) {

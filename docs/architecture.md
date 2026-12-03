@@ -39,18 +39,18 @@ ui-web → web
 db, ai, r2, meeting-dispatch, env → server, worker
 ```
 
-| Package                 | Owns                                                                        |
-| ----------------------- | --------------------------------------------------------------------------- |
-| `shared-validations`    | Domain Zod schemas: meeting entities, statuses, MeetingBaas payloads        |
-| `shared-utils`          | Status mapping (`getMeetingUiStatus`), transcript parsing, dates, constants |
-| `api-contract`          | Request/response Zod schemas per endpoint                                   |
-| `api-client`            | Axios fetchers + TanStack Query options/hooks (incl. polling intervals)     |
-| `ui-web`                | UI primitives + `globals.css` theme tokens                                  |
-| `database` (`@repo/db`) | Prisma schema, migrations, client singleton                                 |
-| `meeting-dispatch`      | `createBot` + row-locked dispatch, bot cancel                               |
-| `ai`                    | Models, summary / action-item / assistant agents, embeddings                |
-| `r2`                    | R2 client, upload-from-URL, presigned GET                                   |
-| `env`                   | `unsafeValidateEnv`, `NODE_ENV` helpers                                     |
+| Package                 | Owns                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| `shared-validations`    | Domain Zod schemas: meeting entities, statuses, MeetingBaas payloads                   |
+| `shared-utils`          | Status mapping (`getMeetingUiStatus`), transcript parsing, dates, constants            |
+| `api-contract`          | Request/response Zod schemas per endpoint                                              |
+| `api-client`            | Axios fetchers + TanStack Query options/hooks (incl. polling intervals)                |
+| `ui-web`                | UI primitives + `globals.css` theme tokens                                             |
+| `database` (`@repo/db`) | Prisma schema, migrations, client singleton                                            |
+| `meeting-dispatch`      | `createBot` + leased dispatch claim ([ADR 0010](decisions/0010-bot-dispatch-lease.md)) |
+| `ai`                    | Models, summary / action-item / assistant agents, embeddings                           |
+| `r2`                    | R2 client, upload-from-URL, presigned GET                                              |
+| `env`                   | `unsafeValidateEnv`, `NODE_ENV` helpers                                                |
 
 ## Meeting lifecycle
 

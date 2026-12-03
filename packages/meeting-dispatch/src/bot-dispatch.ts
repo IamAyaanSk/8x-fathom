@@ -2,18 +2,14 @@
 
 import { Prisma, prisma, type BaasBotStatus } from '@repo/db'
 import { MEETING_CAPTURE_LEAD_MS } from '@repo/shared-utils/constants'
-import { canDispatchNewBot, mapBaasStatus } from '@repo/shared-utils/meeting'
-import type { MeetingProcessingStatus } from '@repo/shared-validations/meeting'
 
-import { DISPATCH_BATCH_SIZE } from './constants.js'
+import { DISPATCH_BATCH_SIZE, DISPATCH_LEASE_MS } from './constants.js'
 import { DispatchError } from './errors.js'
 import { createMeetingBaasClient } from './meeting-baas-client.js'
 
-type DispatchMode = 'scheduled' | 'capture'
-
-type MeetingBaasCallbackParams = {
-  callbackBaseUrl: string
-  webhookSecret: string
+type DispatchApiKeys = {
+  meetingBaasApiKey: string
+  transcriptionApiKey: string
 }
 
 type DispatchResult = {
@@ -31,147 +27,102 @@ type LockedMeetingRow = {
   id: string
   meetingUrl: string
   userName: string
+  startTime: Date
   baasBotId: string | null
   baasStatus: BaasBotStatus | null
 }
+
+type ClaimedMeeting = LockedMeetingRow & { leaseExpiresAt: Date }
 
 type DispatchBotForMeetingParams = {
   meetingId: string
-  userId?: string
-  mode: DispatchMode
-  meetingBaasApiKey: string
-  transcriptionApiKey: string
-} & MeetingBaasCallbackParams
+  userId: string
+} & DispatchApiKeys
 
 type DispatchDueMeetingsParams = {
-  transcriptionApiKey: string
-  meetingBaasApiKey: string
   excludedUserEmail?: string
-} & MeetingBaasCallbackParams
+} & DispatchApiKeys
 
-// function _callbackConfig(params: MeetingBaasCallbackParams) {
-//   const baseUrl = params.callbackBaseUrl.replace(/\/+$/, '')
-//   return {
-//     url: `${baseUrl}${MEETING_BAAS_WEBHOOK_PATH}`,
-//     secret: params.webhookSecret,
-//     method: 'POST' as const
-//   }
-// }
-
-function _toDispatchResult(meeting: {
-  id: string
-  baasBotId: string | null
-  baasStatus: BaasBotStatus | null
-}): DispatchResult {
-  if (!meeting.baasBotId) {
-    throw new DispatchError(409, 'Meeting has no bot id', meeting.id)
-  }
-
-  return {
-    meetingId: meeting.id,
-    baasBotId: meeting.baasBotId,
-    baasStatus: meeting.baasStatus
-  }
+/**
+ * The single rule for "this meeting may get a new bot". A claim sets
+ * baasStatus = 'joining' with no bot id yet; if its lease expires before the
+ * bot id is saved (dispatcher crashed), the meeting becomes eligible again.
+ */
+function _eligibleForNewBotSql() {
+  return Prisma.sql`
+    AND m."recordingStartedAt" IS NULL
+    AND m."processingStatus" = 'idle'::"ProcessingStatus"
+    AND (
+      m."processingLeaseExpiresAt" IS NULL
+      OR m."processingLeaseExpiresAt" < NOW()
+    )
+    AND (
+      m."baasStatus" IS NULL
+      OR m."baasStatus" = 'failed'::"BaasBotStatus"
+      OR (m."baasStatus" = 'joining'::"BaasBotStatus" AND m."baasBotId" IS NULL)
+    )
+  `
 }
 
-// TODO: Cleanup props
-function _assertCanDispatchNewBot(meeting: {
-  id: string
-  baasBotId: string | null
-  baasStatus: BaasBotStatus | null
-  recordingStartedAt: Date | null
-  processingStatus: MeetingProcessingStatus
-}) {
-  if (!canDispatchNewBot(meeting)) {
+function _assertCaptureWindow(meeting: LockedMeetingRow, nowMs: number) {
+  const startMs = meeting.startTime.getTime()
+  if (nowMs >= startMs - MEETING_CAPTURE_LEAD_MS && nowMs < startMs) {
     throw new DispatchError(
       409,
-      'A bot is already active for this meeting',
+      'Capture is unavailable while the bot is scheduled to join soon',
       meeting.id
     )
   }
 }
 
-function _eligibleForNewBotDispatchSql() {
+/** A specific meeting (manual capture), or the next due one (worker sweep). */
+type LockTarget =
+  | { kind: 'meeting'; meetingId: string; userId: string }
+  | {
+      kind: 'next-due'
+      dueBy: Date
+      attemptedIds: string[]
+      excludedUserEmail?: string
+    }
+
+function _lockTargetSql(target: LockTarget) {
+  if (target.kind === 'meeting') {
+    return Prisma.sql`
+      AND m.id = ${target.meetingId}
+      AND m."userId" = ${target.userId}
+    `
+  }
+
+  const excludedUserFilter = target.excludedUserEmail
+    ? Prisma.sql`AND LOWER(u.email) <> LOWER(${target.excludedUserEmail})`
+    : Prisma.empty
+
   return Prisma.sql`
-    AND m."recordingStartedAt" IS NULL
-    AND m."processingStatus" = 'idle'::"ProcessingStatus"
-    AND (
-      m."baasStatus" IS NULL
-      OR m."baasStatus" = 'failed'::"BaasBotStatus"
-    )
+    AND m."startTime" <= ${target.dueBy}
+    AND NOT (m.id = ANY(${target.attemptedIds}::text[]))
+    ${excludedUserFilter}
   `
 }
 
-function _assertCaptureWindow(startTime: Date, nowMs: number) {
-  const startMs = startTime.getTime()
-  if (nowMs >= startMs - MEETING_CAPTURE_LEAD_MS && nowMs < startMs) {
-    throw new DispatchError(
-      409,
-      'Capture is unavailable while the bot is scheduled to join soon'
-    )
-  }
-}
-
-async function _lockMeetingRow(
+/** Locks the earliest eligible meeting matching the target, skipping rows other dispatchers hold. */
+async function _lockEligibleMeeting(
   tx: Prisma.TransactionClient,
-  params: {
-    meetingId: string
-    userId?: string
-    dueBy: Date
-    now: Date
-    mode: DispatchMode
-  }
+  target: LockTarget,
+  now: Date
 ): Promise<LockedMeetingRow | null> {
-  const userFilter = params.userId
-    ? Prisma.sql`AND m."userId" = ${params.userId}`
-    : Prisma.empty
-
-  const dueFilter =
-    params.mode === 'scheduled'
-      ? Prisma.sql`AND m."startTime" <= ${params.dueBy}`
-      : Prisma.empty
-
   const rows = await tx.$queryRaw<LockedMeetingRow[]>`
     SELECT
       m.id,
       m."meetingUrl" AS "meetingUrl",
+      m."startTime" AS "startTime",
       m."baasBotId" AS "baasBotId",
       m."baasStatus" AS "baasStatus",
       u.name AS "userName"
     FROM meeting m
     INNER JOIN "user" u ON u.id = m."userId"
-    WHERE m.id = ${params.meetingId}
-      AND m."endTime" > ${params.now}
-      ${_eligibleForNewBotDispatchSql()}
-      ${dueFilter}
-      ${userFilter}
-    FOR UPDATE OF m SKIP LOCKED
-  `
-
-  return rows[0] ?? null
-}
-
-async function _lockNextDueMeetingRow(
-  tx: Prisma.TransactionClient,
-  params: { dueBy: Date; now: Date; excludedUserEmail?: string }
-): Promise<LockedMeetingRow | null> {
-  const excludedUserFilter = params.excludedUserEmail
-    ? Prisma.sql`AND LOWER(u.email) <> LOWER(${params.excludedUserEmail})`
-    : Prisma.empty
-
-  const rows = await tx.$queryRaw<LockedMeetingRow[]>`
-    SELECT
-      m.id,
-      m."meetingUrl" AS "meetingUrl",
-      m."baasBotId" AS "baasBotId",
-      m."baasStatus" AS "baasStatus",
-      u.name AS "userName"
-    FROM meeting m
-    INNER JOIN "user" u ON u.id = m."userId"
-    WHERE m."endTime" > ${params.now}
-      AND m."startTime" <= ${params.dueBy}
-      ${_eligibleForNewBotDispatchSql()}
-      ${excludedUserFilter}
+    WHERE m."endTime" > ${now}
+      ${_eligibleForNewBotSql()}
+      ${_lockTargetSql(target)}
     ORDER BY m."startTime" ASC
     LIMIT 1
     FOR UPDATE OF m SKIP LOCKED
@@ -180,29 +131,41 @@ async function _lockNextDueMeetingRow(
   return rows[0] ?? null
 }
 
-async function _dispatchLockedMeeting(
+/** Marks a locked row as being dispatched, so the lock can be released. */
+async function _claim(
   tx: Prisma.TransactionClient,
-  row: LockedMeetingRow,
-  params: {
-    meetingBaasApiKey: string
-    transcriptionApiKey: string
-  } & MeetingBaasCallbackParams
+  row: LockedMeetingRow
+): Promise<ClaimedMeeting> {
+  const leaseExpiresAt = new Date(Date.now() + DISPATCH_LEASE_MS)
+  await tx.meeting.update({
+    where: { id: row.id },
+    data: {
+      baasBotId: null,
+      baasStatus: 'joining',
+      processingLeaseExpiresAt: leaseExpiresAt
+    }
+  })
+  return { ...row, leaseExpiresAt }
+}
+
+/**
+ * Creates the bot for a claimed meeting. Runs outside any transaction: the
+ * lease, not a row lock, keeps other dispatchers away during the API call.
+ */
+async function _createBotForClaim(
+  claim: ClaimedMeeting,
+  keys: DispatchApiKeys
 ): Promise<DispatchResult> {
-  if (row.baasBotId) {
-    await tx.meeting.update({
-      where: { id: row.id },
-      data: {
-        baasBotId: null,
-        baasStatus: null,
-        processingStatus: 'idle'
-      }
-    })
+  const ownClaim = {
+    id: claim.id,
+    baasBotId: null,
+    processingLeaseExpiresAt: claim.leaseExpiresAt
   }
 
-  const client = createMeetingBaasClient(params.meetingBaasApiKey)
+  const client = createMeetingBaasClient(keys.meetingBaasApiKey)
   const createResult = await client.createBot({
-    meeting_url: row.meetingUrl,
-    bot_name: `${row.userName}'s 8x Notetaker`,
+    meeting_url: claim.meetingUrl,
+    bot_name: `${claim.userName}'s 8x Notetaker`,
     transcription_enabled: true,
     allow_multiple_bots: false,
     timeout_config: {
@@ -210,13 +173,11 @@ async function _dispatchLockedMeeting(
       no_one_joined_timeout: 120,
       waiting_room_timeout: 200
     },
-    extra: { meetingId: row.id },
+    extra: { meetingId: claim.id },
     entry_message: `I am 8x Notetaker responsible to record this call and take notes 😉`,
-    // bot_image:
-    //   'https://sdmntprnortheu.oaiusercontent.com/files/00000000-7c30-81f4-8051-01ee58d6142d/raw?se=2026-09-15T16%3A07%3A32Z&sp=r&sv=2026-02-06&sr=b&scid=e4a73326-1d7b-49f6-ba7b-acd74fe5aea6&skoid=a3d7d4f3-706d-48bc-8860-17488c12cb39&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-09-14T20%3A20%3A21Z&ske=2026-09-15T20%3A20%3A21Z&sks=b&skv=2026-02-06&sig=8QrblDuze1/mk5t8qTnBki4dORGsJ8oT9srlRkb6q4k%3D',
     transcription_config: {
       provider: 'deepgram',
-      api_key: params.transcriptionApiKey,
+      api_key: keys.transcriptionApiKey,
       custom_params: {
         detect_language: true
       }
@@ -224,165 +185,158 @@ async function _dispatchLockedMeeting(
   })
 
   if (!createResult.success) {
-    const statusCode = createResult.statusCode >= 500 ? 502 : 400
+    await prisma.meeting.updateMany({
+      where: ownClaim,
+      data: {
+        baasBotId: claim.baasBotId,
+        baasStatus: claim.baasStatus,
+        processingLeaseExpiresAt: null
+      }
+    })
     throw new DispatchError(
-      statusCode,
+      createResult.statusCode >= 500 ? 502 : 400,
       createResult.message || createResult.error,
-      row.id
+      claim.id
     )
   }
 
   const botId = createResult.data.bot_id
-  let baasStatus: BaasBotStatus = 'joining'
 
-  const statusResult = await client.getBotStatus({ bot_id: botId })
-  if (statusResult.success) {
-    baasStatus = mapBaasStatus(statusResult.data.status) ?? 'joining'
+  // baasStatus is left alone: webhooks may already have advanced it.
+  const saved = await prisma.meeting.updateMany({
+    where: ownClaim,
+    data: { baasBotId: botId, processingLeaseExpiresAt: null }
+  })
+
+  if (saved.count === 0) {
+    // Meeting was deleted or the lease expired and was re-claimed.
+    await client.leaveBot({ bot_id: botId })
+    throw new DispatchError(409, 'Meeting changed during dispatch', claim.id)
   }
 
-  await tx.meeting.update({
-    where: { id: row.id, baasBotId: null },
-    data: { baasBotId: botId, baasStatus }
+  const meeting = await prisma.meeting.findUnique({
+    where: { id: claim.id },
+    select: { baasStatus: true }
   })
 
   return {
-    meetingId: row.id,
+    meetingId: claim.id,
     baasBotId: botId,
-    baasStatus
+    baasStatus: meeting?.baasStatus ?? 'joining'
   }
 }
 
-async function dispatchBotForMeeting(
-  params: DispatchBotForMeetingParams
+/** Says why a meeting could not be claimed, or returns its active bot. */
+async function _explainUnclaimable(
+  params: DispatchBotForMeetingParams,
+  now: Date
 ): Promise<DispatchResult> {
-  const now = new Date()
-  const dueBy = new Date(now.getTime() + MEETING_CAPTURE_LEAD_MS)
-
-  const existing = await prisma.meeting.findFirst({
-    where: {
-      id: params.meetingId,
-      ...(params.userId ? { userId: params.userId } : {})
-    },
+  const row = await prisma.meeting.findFirst({
+    where: { id: params.meetingId, userId: params.userId },
     select: {
       id: true,
       baasBotId: true,
       baasStatus: true,
-      recordingStartedAt: true,
-      processingStatus: true,
-      startTime: true,
-      endTime: true
+      endTime: true,
+      processingLeaseExpiresAt: true
     }
   })
 
-  if (!existing) {
+  if (!row) {
     throw new DispatchError(404, 'Meeting not found', params.meetingId)
   }
-
-  if (existing.baasBotId && !canDispatchNewBot(existing)) {
-    return _toDispatchResult(existing)
-  }
-
-  _assertCanDispatchNewBot(existing)
-
-  if (existing.endTime.getTime() <= now.getTime()) {
-    throw new DispatchError(409, 'Meeting has ended', params.meetingId)
-  }
-
-  if (params.mode === 'capture') {
-    const isFailedJoinRetry =
-      existing.baasStatus === 'failed' && existing.recordingStartedAt == null
-    if (!isFailedJoinRetry) {
-      _assertCaptureWindow(existing.startTime, now.getTime())
+  if (row.baasBotId && row.baasStatus !== 'failed') {
+    return {
+      meetingId: row.id,
+      baasBotId: row.baasBotId,
+      baasStatus: row.baasStatus
     }
   }
-
-  if (
-    params.mode === 'scheduled' &&
-    existing.startTime.getTime() > dueBy.getTime()
-  ) {
-    throw new DispatchError(
-      409,
-      'Meeting is not due for dispatch',
-      params.meetingId
-    )
+  if (row.endTime.getTime() <= now.getTime()) {
+    throw new DispatchError(409, 'Meeting has ended', row.id)
   }
-
-  return prisma.$transaction(
-    async (tx) => {
-      const locked = await _lockMeetingRow(tx, {
-        meetingId: params.meetingId,
-        userId: params.userId,
-        dueBy,
-        now,
-        mode: params.mode
-      })
-
-      if (!locked) {
-        const row = await tx.meeting.findFirst({
-          where: {
-            id: params.meetingId,
-            ...(params.userId ? { userId: params.userId } : {})
-          },
-          select: {
-            id: true,
-            baasBotId: true,
-            baasStatus: true,
-            recordingStartedAt: true,
-            processingStatus: true
-          }
-        })
-        if (row?.baasBotId && !canDispatchNewBot(row)) {
-          return _toDispatchResult(row)
-        }
-        throw new DispatchError(
-          409,
-          'Could not lock meeting for dispatch',
-          params.meetingId
-        )
-      }
-
-      return _dispatchLockedMeeting(tx, locked, params)
-    },
-    { timeout: 120_000 }
-  )
+  if (
+    !row.baasBotId &&
+    row.processingLeaseExpiresAt &&
+    row.processingLeaseExpiresAt.getTime() > now.getTime()
+  ) {
+    throw new DispatchError(409, 'A bot is already being dispatched', row.id)
+  }
+  throw new DispatchError(409, 'Meeting cannot be captured right now', row.id)
 }
 
+/**
+ * User-initiated capture: send a bot to one meeting now.
+ * Idempotent: returns the existing bot if one is already active.
+ */
+async function dispatchBotForMeeting(
+  params: DispatchBotForMeetingParams
+): Promise<DispatchResult> {
+  const now = new Date()
+
+  const claim = await prisma.$transaction(async (tx) => {
+    const locked = await _lockEligibleMeeting(
+      tx,
+      { kind: 'meeting', meetingId: params.meetingId, userId: params.userId },
+      now
+    )
+    if (!locked) {
+      return null
+    }
+    // A failed join may be retried at any time; otherwise leave the
+    // pre-start window to the scheduled dispatcher.
+    if (locked.baasStatus !== 'failed') {
+      _assertCaptureWindow(locked, now.getTime())
+    }
+    return _claim(tx, locked)
+  })
+
+  if (!claim) {
+    return _explainUnclaimable(params, now)
+  }
+
+  return _createBotForClaim(claim, params)
+}
+
+/** Worker sweep: dispatch bots for meetings starting within the lead window. */
 async function dispatchDueMeetings(
   params: DispatchDueMeetingsParams
 ): Promise<DispatchDueResult> {
   const now = new Date()
   const dueBy = new Date(now.getTime() + MEETING_CAPTURE_LEAD_MS)
   const errors: DispatchDueResult['errors'] = []
+  const attemptedIds: string[] = []
   let dispatchedCount = 0
 
   for (let attempt = 0; attempt < DISPATCH_BATCH_SIZE; attempt += 1) {
-    try {
-      const dispatched = await prisma.$transaction(
-        async (tx) => {
-          const locked = await _lockNextDueMeetingRow(tx, {
-            dueBy,
-            now,
-            excludedUserEmail: params.excludedUserEmail
-          })
-          if (!locked) {
-            return null
-          }
-          return _dispatchLockedMeeting(tx, locked, params)
+    const claim = await prisma.$transaction(async (tx) => {
+      const locked = await _lockEligibleMeeting(
+        tx,
+        {
+          kind: 'next-due',
+          dueBy,
+          attemptedIds,
+          excludedUserEmail: params.excludedUserEmail
         },
-        { timeout: 120_000 }
+        now
       )
+      return locked ? _claim(tx, locked) : null
+    })
 
-      if (!dispatched) {
-        break
-      }
+    // Nothing left this tick: every due meeting is dispatched, being
+    // dispatched by another worker, or was already attempted above.
+    if (!claim) {
+      break
+    }
+    // A failed dispatch releases its claim; don't retry it in this tick.
+    attemptedIds.push(claim.id)
+
+    try {
+      await _createBotForClaim(claim, params)
       dispatchedCount += 1
     } catch (error) {
-      const meetingId =
-        error instanceof DispatchError && error.meetingId
-          ? error.meetingId
-          : 'unknown'
       errors.push({
-        meetingId,
+        meetingId: claim.id,
         message: error instanceof Error ? error.message : 'Unknown error'
       })
     }

@@ -50,6 +50,7 @@ type DispatchDueMeetingsParams = {
  */
 function _eligibleForNewBotSql() {
   return Prisma.sql`
+    AND m."deletedAt" IS NULL
     AND m."recordingStartedAt" IS NULL
     AND m."processingStatus" = 'idle'::"ProcessingStatus"
     AND (
@@ -204,12 +205,12 @@ async function _createBotForClaim(
 
   // baasStatus is left alone: webhooks may already have advanced it.
   const saved = await prisma.meeting.updateMany({
-    where: ownClaim,
+    where: { deletedAt: null, ...ownClaim },
     data: { baasBotId: botId, processingLeaseExpiresAt: null }
   })
 
   if (saved.count === 0) {
-    // Meeting was deleted or the lease expired and was re-claimed.
+    // Meeting was (soft) deleted or the lease expired and was re-claimed.
     await client.leaveBot({ bot_id: botId })
     throw new DispatchError(409, 'Meeting changed during dispatch', claim.id)
   }
@@ -232,7 +233,7 @@ async function _explainUnclaimable(
   now: Date
 ): Promise<DispatchResult> {
   const row = await prisma.meeting.findFirst({
-    where: { id: params.meetingId, userId: params.userId },
+    where: { deletedAt: null, id: params.meetingId, userId: params.userId },
     select: {
       id: true,
       baasBotId: true,

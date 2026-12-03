@@ -41,6 +41,7 @@ async function _lockImportingMeetingRows(
     SELECT m.id
     FROM meeting m
     WHERE m."processingStatus" = 'importing'::"ProcessingStatus"
+      AND m."deletedAt" IS NULL
       ${demoUserFilter}
       AND (
         m."processingLeaseExpiresAt" IS NULL

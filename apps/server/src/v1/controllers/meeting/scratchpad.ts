@@ -33,6 +33,7 @@ const putMeetingScratchpadEntryController = async (
     const { meetingId } = validatedParams.data
     const meeting = await prisma.meeting.findFirst({
       where: {
+        deletedAt: null,
         id: meetingId,
         userId
       },

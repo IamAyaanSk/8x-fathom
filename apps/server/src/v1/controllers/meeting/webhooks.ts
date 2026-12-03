@@ -70,9 +70,12 @@ const postMeetingBaasWebhookController = async (
     const meetingId = event.extra?.meetingId
 
     const meeting = await prisma.meeting.findFirst({
-      where: meetingId
-        ? { OR: [{ baasBotId: botId }, { id: meetingId }] }
-        : { baasBotId: botId },
+      where: {
+        deletedAt: null,
+        ...(meetingId
+          ? { OR: [{ baasBotId: botId }, { id: meetingId }] }
+          : { baasBotId: botId })
+      },
       select: {
         id: true,
         baasBotId: true,

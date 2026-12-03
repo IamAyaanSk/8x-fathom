@@ -38,7 +38,7 @@ const getMeetingShareDetailController = async (
     const { shareSlug } = validatedParams.data
 
     const meeting = await prisma.meeting.findUnique({
-      where: { shareSlug, processingStatus: 'ready' },
+      where: { deletedAt: null, shareSlug, processingStatus: 'ready' },
       select: {
         title: true,
         startTime: true,
@@ -136,7 +136,7 @@ const getMeetingShareTranscriptController = async (
     const { shareSlug } = validatedParams.data
 
     const meeting = await prisma.meeting.findUnique({
-      where: { shareSlug, processingStatus: 'ready' },
+      where: { deletedAt: null, shareSlug, processingStatus: 'ready' },
       select: {
         transcriptR2Key: true
       }
@@ -181,7 +181,7 @@ const postMeetingShareEnableController = async (
     const { meetingId } = validatedParams.data
 
     const meeting = await prisma.meeting.findFirst({
-      where: { id: meetingId, userId },
+      where: { deletedAt: null, id: meetingId, userId },
       select: {
         processingStatus: true,
         shareSlug: true

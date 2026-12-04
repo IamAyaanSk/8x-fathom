@@ -72,7 +72,7 @@ function MyCallCard({ meeting }: { meeting: MeetingListItem }) {
   const isProcessing =
     meeting.uiPhase === 'transcribing' ||
     meeting.uiPhase === 'call_ended_processing'
-  const statusLabel = getMeetingBotUiLabel(meeting.uiPhase, meeting.baasStatus)
+  const statusLabel = getMeetingBotUiLabel(meeting.uiPhase)
 
   return (
     <Link

@@ -99,7 +99,7 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
     meeting.title.trim().length > 0 ? meeting.title : 'Untitled call'
   const dateLabel = formatMeetingDetailDate(meeting.startTime)
   const isLiveRecording = meeting.uiPhase === 'in_call_recording'
-  const statusLabel = getMeetingBotUiLabel(meeting.uiPhase, meeting.baasStatus)
+  const statusLabel = getMeetingBotUiLabel(meeting.uiPhase)
   const liveElapsedSec = getRecordingElapsedSec(
     meeting.recordingStartedAt,
     nowMs

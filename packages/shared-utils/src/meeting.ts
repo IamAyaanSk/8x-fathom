@@ -102,7 +102,7 @@ function getMeetingUiStatus({
   return 'joining'
 }
 
-const ACTIVE_BOT_UI_STATUSES = new Set<UIMeetStatus>([
+const _ACTIVE_BOT_UI_STATUSES = new Set<UIMeetStatus>([
   'joining',
   'in_waiting_room',
   'in_call_recording',
@@ -111,10 +111,10 @@ const ACTIVE_BOT_UI_STATUSES = new Set<UIMeetStatus>([
 ])
 
 function isActiveMeetingBotUiPhase(status: UIMeetStatus): boolean {
-  return ACTIVE_BOT_UI_STATUSES.has(status)
+  return _ACTIVE_BOT_UI_STATUSES.has(status)
 }
 
-const MEETING_BOT_UI_LABELS: Record<UIMeetStatus, string> = {
+const _MEETING_BOT_UI_LABELS: Record<UIMeetStatus, string> = {
   starting_soon: 'Starting soon',
   joining: 'Joining…',
   in_waiting_room: 'In waiting room…',
@@ -126,14 +126,8 @@ const MEETING_BOT_UI_LABELS: Record<UIMeetStatus, string> = {
   failed_processing: 'Failed processing'
 }
 
-function getMeetingBotUiLabel(
-  status: UIMeetStatus,
-  baasStatus?: BaasStatusToProcess | null
-): string {
-  if (status === 'joining' && baasStatus === 'in_waiting_room') {
-    return 'In waiting room…'
-  }
-  return MEETING_BOT_UI_LABELS[status]
+function getMeetingBotUiLabel(status: UIMeetStatus): string {
+  return _MEETING_BOT_UI_LABELS[status]
 }
 
 function _parseStartMs(startTimeIso: string): number | null {
@@ -288,8 +282,6 @@ export {
   isInBotJoiningSoonWindow,
   isMeetingEnded,
   isManualCaptureAllowed,
-  ACTIVE_BOT_UI_STATUSES,
   isActiveMeetingBotUiPhase,
-  MEETING_BOT_UI_LABELS,
   getMeetingBotUiLabel
 }

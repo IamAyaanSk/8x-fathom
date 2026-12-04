@@ -82,9 +82,10 @@ function _buildTranscriptChunks(
   return chunks
 }
 
+/** Returns the error message, or null on success or when already done. */
 export async function ingestMeetingEmbeddings(
   meetingId: string
-): Promise<void> {
+): Promise<string | null> {
   const meeting = await prisma.meeting.findUnique({
     where: { id: meetingId },
     select: {
@@ -95,18 +96,13 @@ export async function ingestMeetingEmbeddings(
   })
 
   if (!meeting || meeting.transcriptEmbeddingsExtractedAt !== null) {
-    return
+    return null
   }
 
   if (!meeting.transcriptR2Key) {
-    console.error(
-      `Transcript embeddings skipped for ${meetingId}: missing transcriptR2Key`
-    )
-    await failMeetingProcessing(
-      meetingId,
-      'Missing transcript artifact in storage'
-    )
-    return
+    const reason = 'Missing transcript artifact in storage'
+    await failMeetingProcessing(meetingId, reason)
+    return reason
   }
 
   try {
@@ -158,17 +154,17 @@ export async function ingestMeetingEmbeddings(
         data: { transcriptEmbeddingsExtractedAt: new Date() }
       })
     })
+    return null
   } catch (error) {
     console.error(
       `Transcript embeddings ingest failed for ${meetingId}: `,
       error
     )
 
+    const reason = `Transcript embeddings: ${error instanceof Error ? error.message : 'Unknown error'}`
     if (error instanceof UnrecoverableTranscriptArtifactError) {
-      await failMeetingProcessing(
-        meetingId,
-        `Transcript embeddings: ${error.message}`
-      )
+      await failMeetingProcessing(meetingId, reason)
     }
+    return reason
   }
 }

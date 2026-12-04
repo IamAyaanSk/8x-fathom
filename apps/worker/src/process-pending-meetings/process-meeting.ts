@@ -9,17 +9,28 @@ import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingEmbeddings } from '#src/process-pending-meetings/ingest-embeddings'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
-import { extendMeetingProcessingLease, failMeetingProcessing } from '#src/utils'
+import {
+  extendMeetingProcessingLease,
+  failMeetingProcessing,
+  scheduleMeetingRetry
+} from '#src/utils'
 
+type TranscriptStepParams = {
+  meetingId: string
+  meetingTitle: string
+  transcript: string
+}
+
+function _errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Unknown error'
+}
+
+/** Returns the error message, or null on success. */
 async function _runSummaryStep({
   meetingId,
   meetingTitle,
   transcript
-}: {
-  meetingId: string
-  meetingTitle: string
-  transcript: string
-}): Promise<void> {
+}: TranscriptStepParams): Promise<string | null> {
   try {
     const { summary } = await generateMeetingSummary({
       transcript,
@@ -31,20 +42,19 @@ async function _runSummaryStep({
       where: { id: meetingId },
       data: { summary }
     })
+    return null
   } catch (error) {
     console.error(`Summary generation failed for ${meetingId}:`, error)
+    return `Summary: ${_errorMessage(error)}`
   }
 }
 
+/** Returns the error message, or null on success. */
 async function _runActionItemsStep({
   meetingId,
   meetingTitle,
   transcript
-}: {
-  meetingId: string
-  meetingTitle: string
-  transcript: string
-}): Promise<void> {
+}: TranscriptStepParams): Promise<string | null> {
   try {
     const { actionItems } = await generateMeetingActionItems({
       transcript,
@@ -68,12 +78,17 @@ async function _runActionItemsStep({
         data: { actionItemsExtractedAt: new Date() }
       })
     })
+    return null
   } catch (error) {
     console.error(`Action items generation failed for ${meetingId}:`, error)
+    return `Action items: ${_errorMessage(error)}`
   }
 }
 
-async function _runTranscriptArtifactSteps(meetingId: string): Promise<void> {
+/** Summary and action items. Returns the error messages of failed steps. */
+async function _runTranscriptArtifactSteps(
+  meetingId: string
+): Promise<string[]> {
   const meeting = await prisma.meeting.findUnique({
     where: { id: meetingId },
     select: {
@@ -86,25 +101,20 @@ async function _runTranscriptArtifactSteps(meetingId: string): Promise<void> {
   })
 
   if (!meeting) {
-    return
+    return []
   }
 
   const needsSummary = meeting.summary === null
   const needsActionItems = meeting.actionItemsExtractedAt === null
 
   if (!needsSummary && !needsActionItems) {
-    return
+    return []
   }
 
   if (!meeting.transcriptR2Key) {
-    console.error(
-      `Transcript artifacts skipped for ${meetingId}: missing transcriptR2Key`
-    )
-    await failMeetingProcessing(
-      meetingId,
-      'Missing transcript artifact in storage'
-    )
-    return
+    const reason = 'Missing transcript artifact in storage'
+    await failMeetingProcessing(meetingId, reason)
+    return [reason]
   }
 
   let rawTranscript: string
@@ -112,7 +122,7 @@ async function _runTranscriptArtifactSteps(meetingId: string): Promise<void> {
     rawTranscript = await getR2ObjectUtf8(meeting.transcriptR2Key)
   } catch (error) {
     console.error(`Transcript load failed for ${meetingId}:`, error)
-    return
+    return [`Transcript load: ${_errorMessage(error)}`]
   }
 
   let transcript: string
@@ -120,74 +130,90 @@ async function _runTranscriptArtifactSteps(meetingId: string): Promise<void> {
     transcript = formatMeetingBaasTranscriptForAgent(rawTranscript)
   } catch (error) {
     console.error(`Transcript parse failed for ${meetingId}:`, error)
-    await failMeetingProcessing(meetingId, 'Transcript could not be parsed')
-    return
+    const reason = 'Transcript could not be parsed'
+    await failMeetingProcessing(meetingId, reason)
+    return [reason]
+  }
+
+  const errors: string[] = []
+  const stepParams = {
+    meetingId: meeting.id,
+    meetingTitle: meeting.title,
+    transcript
   }
 
   if (needsSummary) {
     await extendMeetingProcessingLease(meetingId)
-    await _runSummaryStep({
-      meetingId: meeting.id,
-      meetingTitle: meeting.title,
-      transcript
-    })
+    const error = await _runSummaryStep(stepParams)
+    if (error) errors.push(error)
   }
 
   if (needsActionItems) {
     await extendMeetingProcessingLease(meetingId)
-    await _runActionItemsStep({
-      meetingId: meeting.id,
-      meetingTitle: meeting.title,
-      transcript
-    })
+    const error = await _runActionItemsStep(stepParams)
+    if (error) errors.push(error)
   }
+
+  return errors
 }
 
-export async function processMeeting(meetingId: string): Promise<void> {
+async function _isStillProcessing(meetingId: string): Promise<boolean> {
+  const meeting = await prisma.meeting.findUnique({
+    where: { id: meetingId },
+    select: { processingStatus: true }
+  })
+  return meeting?.processingStatus === 'processing'
+}
+
+/**
+ * Runs the steps that are still missing, then marks the meeting ready once
+ * every marker is set. Otherwise schedules a retry, or fails it at the
+ * attempt limit. `attempts` is this run's attempt number.
+ */
+export async function processMeeting(
+  meetingId: string,
+  attempts: number
+): Promise<void> {
   await extendMeetingProcessingLease(meetingId)
 
-  // Ok if this fails, as this is not criritcal
+  // Best-effort: chat messages never block a meeting from being ready.
   await ingestMeetingChatMessages(meetingId)
 
-  // We will retry for this if a recoverable error was found
-  await _runTranscriptArtifactSteps(meetingId)
+  const errors = await _runTranscriptArtifactSteps(meetingId)
 
-  // If previous step failed the processing, we won't continue
-  const meetingStateAfterArtifactIngestion = await prisma.meeting
-    .findUnique({
-      where: { id: meetingId },
-      select: { processingStatus: true }
-    })
-    .then((m) => m?.processingStatus)
-
-  if (meetingStateAfterArtifactIngestion !== 'processing') {
+  // A step may have failed the meeting for good.
+  if (!(await _isStillProcessing(meetingId))) {
     return
   }
 
-  await ingestMeetingEmbeddings(meetingId)
+  const embeddingsError = await ingestMeetingEmbeddings(meetingId)
+  if (embeddingsError) {
+    errors.push(embeddingsError)
+  }
 
-  const meetingAfterEmbeddingIngestion = await prisma.meeting.findUnique({
-    where: { id: meetingId },
-    select: {
-      chatMessagesIngestedAt: true,
-      summary: true,
-      actionItemsExtractedAt: true,
-      transcriptEmbeddingsExtractedAt: true
+  const finished = await prisma.meeting.updateMany({
+    where: {
+      id: meetingId,
+      processingStatus: 'processing',
+      summary: { not: null },
+      actionItemsExtractedAt: { not: null },
+      transcriptEmbeddingsExtractedAt: { not: null }
+    },
+    data: {
+      processingStatus: 'ready',
+      processingLeaseExpiresAt: null,
+      processingError: null
     }
   })
 
-  if (
-    meetingAfterEmbeddingIngestion &&
-    meetingAfterEmbeddingIngestion.summary !== null &&
-    meetingAfterEmbeddingIngestion.actionItemsExtractedAt !== null &&
-    meetingAfterEmbeddingIngestion.transcriptEmbeddingsExtractedAt !== null
-  ) {
-    await prisma.meeting.updateMany({
-      where: { id: meetingId, processingStatus: 'processing' },
-      data: {
-        processingStatus: 'ready',
-        processingLeaseExpiresAt: null
-      }
-    })
+  if (finished.count > 0 || !(await _isStillProcessing(meetingId))) {
+    return
   }
+
+  await scheduleMeetingRetry({
+    meetingId,
+    status: 'processing',
+    attempts,
+    error: errors.join('; ') || 'Processing did not complete'
+  })
 }

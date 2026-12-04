@@ -73,7 +73,6 @@ function MyCallCard({ meeting }: { meeting: MeetingListItem }) {
     meeting.uiPhase === 'transcribing' ||
     meeting.uiPhase === 'call_ended_processing'
   const statusLabel = getMeetingBotUiLabel(meeting.uiPhase, meeting.baasStatus)
-  const displayStatus = isFailed ? 'Processing failed' : statusLabel
 
   return (
     <Link
@@ -121,14 +120,14 @@ function MyCallCard({ meeting }: { meeting: MeetingListItem }) {
           {title}
         </p>
         <p className="text-muted-foreground mt-0.5 text-xs">
-          {displayStatus !== 'Ready' ? (
+          {statusLabel !== 'Ready' ? (
             <span
               className={cn(
                 'font-medium',
                 isFailed ? 'text-destructive' : 'text-primary'
               )}
             >
-              {displayStatus} ·{' '}
+              {statusLabel} ·{' '}
             </span>
           ) : null}
           <span>{weekday}</span>

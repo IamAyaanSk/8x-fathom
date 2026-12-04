@@ -1,9 +1,6 @@
 import {
   meetingBaasChatMessagesFileSchema,
   meetingBaasOutputTranscriptionSchema,
-  BAAS_STATUS_MAP,
-  BAAS_STATUS_RANK,
-  BAAS_WEBHOOK_STATUS_TO_PROCESS_MAP,
   BAAS_LIVE_STATUSES,
   BAAS_STATUS_CODE_MAP,
   type BaasLiveStatus,
@@ -14,18 +11,6 @@ import {
 import { DateTime } from 'luxon'
 
 import { MEETING_CAPTURE_LEAD_MS } from './constants.js'
-
-function mapBaasStatus(status: string) {
-  return BAAS_STATUS_MAP[status] ?? undefined
-}
-
-function mapWebhookStatusToProcessStatus(status: string) {
-  return BAAS_WEBHOOK_STATUS_TO_PROCESS_MAP[status] ?? undefined
-}
-
-function getBaasStatusRank(status: BaasStatusToProcess) {
-  return BAAS_STATUS_RANK[status]
-}
 
 /** Our bot status for a MeetingBaas status code, or undefined if unknown. */
 function mapBaasStatusCode(code: string): BaasStatusToProcess | undefined {
@@ -291,15 +276,12 @@ function isParticipantBot(name: string) {
 }
 
 export {
-  mapWebhookStatusToProcessStatus,
-  mapBaasStatus,
   mapBaasStatusCode,
   isBaasLiveStatus,
   getBaasStatusPredecessors,
   canSoftDeleteMeeting,
   getMeetingChatMessagesData,
   getMeetingTranscriptData,
-  getBaasStatusRank,
   getMeetingUiStatus,
   formatMeetingBaasTranscriptForAgent,
   isParticipantBot,

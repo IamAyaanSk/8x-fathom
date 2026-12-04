@@ -21,44 +21,6 @@ export const BAAS_STATUS_TO_PROCESS = [
 
 export type BaasStatusToProcess = (typeof BAAS_STATUS_TO_PROCESS)[number]
 
-export const BAAS_STATUS_MAP: Record<string, BaasStatusToProcess> = {
-  joining: 'joining',
-  in_waiting_room: 'in_waiting_room',
-  in_call_recording: 'in_call_recording',
-  transcribing: 'transcribing',
-  completed: 'completed',
-  failed: 'failed'
-}
-
-export const BAAS_STATUS_RANK: Record<BaasStatusToProcess, number> = {
-  joining: 1,
-  in_waiting_room: 2,
-  in_call_recording: 3,
-  transcribing: 4,
-  completed: 5,
-  failed: 6
-} as const
-
-export const BAAS_WEBHOOK_STATUS_TO_PROCESS = [
-  'joining',
-  'in_waiting_room',
-  'in_call_recording',
-  'transcribing'
-] as const
-
-export type BaasWebHookStatusToProcess =
-  (typeof BAAS_WEBHOOK_STATUS_TO_PROCESS)[number]
-
-export const BAAS_WEBHOOK_STATUS_TO_PROCESS_MAP: Record<
-  string,
-  BaasWebHookStatusToProcess
-> = {
-  joining: 'joining',
-  in_waiting_room: 'in_waiting_room',
-  in_call_recording: 'in_call_recording',
-  transcribing: 'transcribing'
-} as const
-
 /** Statuses of a bot that is still running, in forward order. */
 export const BAAS_LIVE_STATUSES = [
   'joining',

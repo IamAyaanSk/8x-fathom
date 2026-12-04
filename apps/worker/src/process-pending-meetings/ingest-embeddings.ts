@@ -122,6 +122,17 @@ export async function ingestMeetingEmbeddings(
     }
 
     await prisma.$transaction(async (tx) => {
+      // Set the marker first: a run that outlived its lease and races a
+      // newer one matches no row here and writes no chunks.
+      const marked = await tx.meeting.updateMany({
+        where: { id: meeting.id, transcriptEmbeddingsExtractedAt: null },
+        data: { transcriptEmbeddingsExtractedAt: new Date() }
+      })
+
+      if (marked.count === 0) {
+        return
+      }
+
       await tx.transcriptChunk.deleteMany({
         where: { meetingId: meeting.id }
       })
@@ -148,11 +159,6 @@ export async function ingestMeetingEmbeddings(
           vectorLiteral
         )
       }
-
-      await tx.meeting.update({
-        where: { id: meeting.id },
-        data: { transcriptEmbeddingsExtractedAt: new Date() }
-      })
     })
     return null
   } catch (error) {

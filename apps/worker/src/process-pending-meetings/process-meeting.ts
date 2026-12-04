@@ -38,8 +38,10 @@ async function _runSummaryStep({
       template: 'enhanced'
     })
 
-    await prisma.meeting.update({
-      where: { id: meetingId },
+    // Never overwrite a summary saved meanwhile (another run, or the user
+    // regenerating it).
+    await prisma.meeting.updateMany({
+      where: { id: meetingId, summary: null },
       data: { summary }
     })
     return null
@@ -62,20 +64,24 @@ async function _runActionItemsStep({
     })
 
     await prisma.$transaction(async (tx) => {
-      if (actionItems.length > 0) {
-        await tx.actionItem.createMany({
-          data: actionItems.map((item) => ({
-            meetingId,
-            text: formatMeetingActionItemText(item),
-            timestampSec: item.timestampSec,
-            completed: false
-          }))
-        })
+      // Set the marker first: a run that outlived its lease and races a
+      // newer one matches no row here and inserts nothing.
+      const marked = await tx.meeting.updateMany({
+        where: { id: meetingId, actionItemsExtractedAt: null },
+        data: { actionItemsExtractedAt: new Date() }
+      })
+
+      if (marked.count === 0 || actionItems.length === 0) {
+        return
       }
 
-      await tx.meeting.update({
-        where: { id: meetingId },
-        data: { actionItemsExtractedAt: new Date() }
+      await tx.actionItem.createMany({
+        data: actionItems.map((item) => ({
+          meetingId,
+          text: formatMeetingActionItemText(item),
+          timestampSec: item.timestampSec,
+          completed: false
+        }))
       })
     })
     return null

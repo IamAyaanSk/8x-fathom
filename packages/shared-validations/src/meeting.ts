@@ -38,7 +38,7 @@ export type BaasLiveStatus = (typeof BAAS_LIVE_STATUSES)[number]
  * webhooks complete or fail a bot through `bot.completed` / `bot.failed`,
  * because a failure-looking `bot.status_change` may be followed by `retrying`.
  */
-export const BAAS_STATUS_CODE_MAP: Record<string, BaasStatusToProcess> = {
+export const BAAS_STATUS_CODE_MAP = {
   queued: 'joining',
   pickup_delayed: 'joining',
   awaiting_reconciliation: 'joining',
@@ -69,7 +69,9 @@ export const BAAS_STATUS_CODE_MAP: Record<string, BaasStatusToProcess> = {
   MEET_LOGIN_REQUIRED: 'failed',
   MEET_LOGIN_FAILED_SAML_REJECTED: 'failed',
   MEET_LOGIN_FAILED_TIMEOUT: 'failed'
-}
+} as const satisfies Record<string, BaasStatusToProcess>
+
+export type BaasStatusCode = keyof typeof BAAS_STATUS_CODE_MAP
 
 export const MEETING_PROCESSING_STATUS = [
   'idle',
@@ -87,6 +89,7 @@ export const UI_MEET_STATUS = [
   'ready',
   'failed_processing',
   'failed_to_join',
+  'failed_during_call',
   'starting_soon',
   'in_call_recording',
   'call_ended_processing',
@@ -96,9 +99,19 @@ export const UI_MEET_STATUS = [
 
 export type UIMeetStatus = (typeof UI_MEET_STATUS)[number]
 
-export const baasBotStatusSchema = z.enum(BAAS_STATUS_TO_PROCESS)
+/** Why a bot failed, as far as it is safe and useful to tell the user. */
+export const MEETING_FAILURE_REASON = [
+  'not_admitted',
+  'removed',
+  'invalid_link',
+  'sign_in_required',
+  'timed_out'
+] as const
+
+export type MeetingFailureReason = (typeof MEETING_FAILURE_REASON)[number]
+
 export const meetingBotUiPhaseSchema = z.enum(UI_MEET_STATUS)
-export const meetingProcessingStatusSchema = z.enum(MEETING_PROCESSING_STATUS)
+export const meetingFailureReasonSchema = z.enum(MEETING_FAILURE_REASON)
 
 // ============================================================================
 // 2. Meeting Domain Entities
@@ -171,8 +184,7 @@ export const meetingDetailSchema = z.object({
   endTime: z.iso.datetime(),
   htmlLink: z.url().nullable(),
   uiPhase: meetingBotUiPhaseSchema,
-  baasStatus: baasBotStatusSchema.nullable(),
-  processingStatus: meetingProcessingStatusSchema,
+  failureReason: meetingFailureReasonSchema.nullable(),
   summary: z.string().nullable(),
   shareSlug: z.string().nullable(),
   recordingDurationSec: z.number().int().min(0).nullable(),
@@ -213,9 +225,8 @@ export const meetingListItemSchema = z.object({
   endTime: z.iso.datetime(),
   meetingUrl: z.url(),
   htmlLink: z.url().nullable(),
-  baasBotId: z.string().nullable(),
-  baasStatus: baasBotStatusSchema.nullable(),
   uiPhase: meetingBotUiPhaseSchema,
+  failureReason: meetingFailureReasonSchema.nullable(),
   recordingDurationSec: z.number().int().min(0).nullish()
 })
 

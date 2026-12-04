@@ -54,6 +54,8 @@ Both enums keep their six values. New columns: `baasStatusCode`, `baasStatusUpda
 
 **Manual-only join retry.** The worker never sends a bot to a `failed` meeting. Upcoming lists a meeting until it ends, so the Retry button stays reachable while it runs.
 
+**Client view.** The API sends only the derived `uiPhase` and a coarse `failureReason`, never the raw statuses, status code, bot id or `processingError`. `uiPhase` tells a failed join (`failed_to_join`, retryable) from a bot that failed after recording started (`failed_during_call`, not retryable). `failureReason` maps the known failure codes onto a few user-facing reasons (not admitted, removed, invalid link, sign-in required, timed out); unknown codes send none. Labels come from one table in `@repo/shared-utils`.
+
 **Refines [0010](0010-bot-dispatch-lease.md).** The claim also clears `baasStatusCode`, and undoing it restores the previous code. The bot id is only saved if the claim still holds and the status is not already `failed` or `completed`.
 
 ## Consequences
@@ -61,6 +63,6 @@ Both enums keep their six values. New columns: `baasStatusCode`, `baasStatusUpda
 - Duplicate, late and foreign-bot events are harmless no-ops, without locks or JS comparisons.
 - No meeting stays live, importing or processing forever, and LLM spend per meeting is bounded.
 - A failed join costs the user a click, but no longer bills a new bot every minute.
-- A bot that fails after recording started still shows "Failed to join" and can't be retried; a correct label needs a new UI phase.
+- A bot that fails after recording started shows "Recording stopped" and offers no Retry, matching dispatch, which never sends a second bot to a recorded meeting.
 - A MeetingBaas 409 (a bot for the same link in the last 5 minutes) is still retried every minute by the worker.
 - Builds on [0004](0004-postgres-as-queue.md): the meeting row is still the queue.

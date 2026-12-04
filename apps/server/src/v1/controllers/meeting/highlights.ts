@@ -57,6 +57,7 @@ const postMeetingHighlightController = async (
       select: {
         baasStatus: true,
         processingStatus: true,
+        recordingStartedAt: true,
         highlights: {
           where: {
             endTimestampSec: null
@@ -79,10 +80,7 @@ const postMeetingHighlightController = async (
       )
     }
 
-    const uiPhase = getMeetingUiStatus({
-      baasStatus: meeting.baasStatus,
-      processingStatus: meeting.processingStatus
-    })
+    const uiPhase = getMeetingUiStatus(meeting)
 
     if (uiPhase !== 'in_call_recording') {
       throw new HttpError(

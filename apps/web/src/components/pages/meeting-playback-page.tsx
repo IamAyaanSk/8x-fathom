@@ -1,6 +1,9 @@
 import { useMeetingDetailQuery } from '@repo/api-client/v1/meetings/hooks'
 import { usePostMeetingShareEnableMutation } from '@repo/api-client/v1/share/hooks'
-import { getMeetingBotUiLabel } from '@repo/shared-utils/meeting'
+import {
+  getMeetingBotUiLabel,
+  isFailedMeetingUiPhase
+} from '@repo/shared-utils/meeting'
 import { Button } from '@repo/ui-web/components/button'
 import {
   Tabs,
@@ -32,6 +35,22 @@ import { getRecordingElapsedSec } from '#lib/recording-elapsed-sec'
 
 type MeetingPlaybackPageProps = {
   meetingId: string
+}
+
+function _getAskFathomDisabledReason({
+  isDemo,
+  isReady
+}: {
+  isDemo: boolean
+  isReady: boolean
+}): string | undefined {
+  if (isDemo) {
+    return 'Fathom AI is unavailable for the demo account. Sign in with Google for complete access.'
+  }
+  if (!isReady) {
+    return 'Ask Fathom is available after this call is processed.'
+  }
+  return undefined
 }
 
 function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
@@ -99,20 +118,16 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
     meeting.title.trim().length > 0 ? meeting.title : 'Untitled call'
   const dateLabel = formatMeetingDetailDate(meeting.startTime)
   const isLiveRecording = meeting.uiPhase === 'in_call_recording'
-  const statusLabel = getMeetingBotUiLabel(meeting.uiPhase)
+  const statusLabel = getMeetingBotUiLabel(meeting)
   const liveElapsedSec = getRecordingElapsedSec(
     meeting.recordingStartedAt,
     nowMs
   )
-  const canShare = meeting.processingStatus === 'ready'
-  const isFailed =
-    meeting.uiPhase === 'failed_to_join' ||
-    meeting.uiPhase === 'failed_processing' ||
-    meeting.baasStatus === 'failed' ||
-    meeting.processingStatus === 'failed'
+  const isReady = meeting.uiPhase === 'ready'
+  const isFailed = isFailedMeetingUiPhase(meeting.uiPhase)
 
   async function handleShare() {
-    if (!canShare) {
+    if (!isReady) {
       return
     }
 
@@ -187,7 +202,7 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
             variant="default"
             size="sm"
             className="gap-1.5 rounded-full px-4 text-xs font-medium shadow-xs"
-            disabled={!canShare || enableShare.isPending}
+            disabled={!isReady || enableShare.isPending}
             onClick={() => {
               void handleShare()
             }}
@@ -237,7 +252,7 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                 <div className="flex flex-col gap-10">
                   <MeetingSummaryPanel
                     meeting={meeting}
-                    canRecreateSummary={meeting.processingStatus === 'ready'}
+                    canRecreateSummary={isReady}
                     recreateDisabledReason={
                       isDemo
                         ? 'Recreating summaries is unavailable for the demo account. Sign in with Google for complete access.'
@@ -256,13 +271,10 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                     </div>
                     <MeetingAskFathomPanel
                       meetingId={meeting.id}
-                      disabledReason={
-                        isDemo
-                          ? 'Fathom AI is unavailable for the demo account. Sign in with Google for complete access.'
-                          : meeting.processingStatus === 'ready'
-                            ? undefined
-                            : 'Ask Fathom is available after this call is processed.'
-                      }
+                      disabledReason={_getAskFathomDisabledReason({
+                        isDemo,
+                        isReady
+                      })}
                     />
                   </div>
                 </div>

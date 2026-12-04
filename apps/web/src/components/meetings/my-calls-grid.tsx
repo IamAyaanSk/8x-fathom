@@ -1,5 +1,8 @@
 import type { MeetingListItem } from '@repo/api-client/v1/meetings/index'
-import { getMeetingBotUiLabel } from '@repo/shared-utils/meeting'
+import {
+  getMeetingBotUiLabel,
+  isFailedMeetingUiPhase
+} from '@repo/shared-utils/meeting'
 import {
   Empty,
   EmptyDescription,
@@ -29,14 +32,6 @@ function _meetingTitle(meeting: MeetingListItem): string {
   return trimmed.length > 0 ? trimmed : 'Untitled call'
 }
 
-function _hasRecordingThumbnail(meeting: MeetingListItem): boolean {
-  return (
-    meeting.uiPhase !== 'failed_to_join' &&
-    meeting.uiPhase !== 'failed_processing' &&
-    meeting.baasStatus !== 'failed'
-  )
-}
-
 const CARD_GRADIENTS = [
   'from-primary/20 via-muted/60 to-accent/20',
   'from-accent/25 via-muted/70 to-chart-3/20',
@@ -64,15 +59,12 @@ function MyCallCard({ meeting }: { meeting: MeetingListItem }) {
       : formatMeetingDurationLabel(meeting.startTime, meeting.endTime)
   const weekday = formatMeetingCardWeekday(meeting.startTime)
   const timeRange = formatMeetingTimeRange(meeting.startTime, meeting.endTime)
-  const showRecording = _hasRecordingThumbnail(meeting)
-  const isFailed =
-    meeting.uiPhase === 'failed_to_join' ||
-    meeting.uiPhase === 'failed_processing' ||
-    meeting.baasStatus === 'failed'
+  const isFailed = isFailedMeetingUiPhase(meeting.uiPhase)
   const isProcessing =
     meeting.uiPhase === 'transcribing' ||
     meeting.uiPhase === 'call_ended_processing'
-  const statusLabel = getMeetingBotUiLabel(meeting.uiPhase)
+  const showRecording = isProcessing || meeting.uiPhase === 'ready'
+  const statusLabel = getMeetingBotUiLabel(meeting)
 
   return (
     <Link
@@ -120,7 +112,7 @@ function MyCallCard({ meeting }: { meeting: MeetingListItem }) {
           {title}
         </p>
         <p className="text-muted-foreground mt-0.5 text-xs">
-          {statusLabel !== 'Ready' ? (
+          {meeting.uiPhase !== 'ready' ? (
             <span
               className={cn(
                 'font-medium',

@@ -40,7 +40,8 @@ const putMeetingScratchpadEntryController = async (
       select: {
         id: true,
         baasStatus: true,
-        processingStatus: true
+        processingStatus: true,
+        recordingStartedAt: true
       }
     })
 
@@ -48,10 +49,7 @@ const putMeetingScratchpadEntryController = async (
       throw new HttpError(404, 'Meeting not found')
     }
 
-    const uiStatus = getMeetingUiStatus({
-      baasStatus: meeting.baasStatus,
-      processingStatus: meeting.processingStatus
-    })
+    const uiStatus = getMeetingUiStatus(meeting)
 
     if (uiStatus !== 'in_call_recording') {
       throw new HttpError(

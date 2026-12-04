@@ -1,5 +1,4 @@
 import {
-  baasBotStatusSchema,
   meetingBotUiPhaseSchema,
   meetingsListDataSchema
 } from '@repo/shared-validations/meeting'
@@ -31,8 +30,6 @@ export type PostMeetingCaptureRequestParams = z.infer<
 
 const postMeetingBotDispatchDataSchema = z.object({
   meetingId: z.string(),
-  baasBotId: z.string(),
-  baasStatus: baasBotStatusSchema.nullable(),
   uiPhase: meetingBotUiPhaseSchema
 })
 

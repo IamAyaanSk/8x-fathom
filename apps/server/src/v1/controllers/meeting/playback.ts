@@ -6,6 +6,7 @@ import {
 import { prisma } from '@repo/db'
 import { calendarDurationSec, dateToSafeIso } from '@repo/shared-utils/date'
 import {
+  getMeetingFailureReason,
   getMeetingTranscriptData,
   getMeetingUiStatus,
   isParticipantBot
@@ -42,6 +43,7 @@ const getMeetingDetailController = async (
         htmlLink: true,
         baasBotId: true,
         baasStatus: true,
+        baasStatusCode: true,
         processingStatus: true,
         recordingStartedAt: true,
         summary: true,
@@ -105,11 +107,6 @@ const getMeetingDetailController = async (
       throw new HttpError(404, 'Meeting not found')
     }
 
-    const uiPhase = getMeetingUiStatus({
-      baasStatus: meeting.baasStatus,
-      processingStatus: meeting.processingStatus
-    })
-
     let recordingPlayback: { url: string; expiresAt: string } | null = null
     try {
       recordingPlayback = await getMeetingPlaybackUrl(meeting.recordingR2Key)
@@ -132,11 +129,8 @@ const getMeetingDetailController = async (
         startTime: dateToSafeIso(meeting.startTime) ?? new Date().toISOString(),
         endTime: dateToSafeIso(meeting.endTime) ?? new Date().toISOString(),
         htmlLink: meeting.htmlLink,
-        uiPhase,
-        // TODO: Remove them from FE in future
-        baasStatus: meeting.baasStatus,
-        processingStatus: meeting.processingStatus,
-
+        uiPhase: getMeetingUiStatus(meeting),
+        failureReason: getMeetingFailureReason(meeting),
         summary: meeting.summary,
         shareSlug: meeting.shareSlug,
         recordingDurationSec,

@@ -21,7 +21,7 @@ function MeetingRecordingTabs({
   currentTimeSec,
   onSeek
 }: MeetingRecordingTabsProps) {
-  const askReady = meeting.processingStatus === 'ready'
+  const askReady = meeting.uiPhase === 'ready'
 
   return (
     <Tabs defaultValue="summary" className="gap-0">
@@ -54,7 +54,7 @@ function MeetingRecordingTabs({
         <MeetingSummaryPanel
           meeting={meeting}
           onSeek={onSeek}
-          canRecreateSummary={meeting.processingStatus === 'ready'}
+          canRecreateSummary={askReady}
         />
       </TabsContent>
       <TabsContent value="transcript" className="pt-6">

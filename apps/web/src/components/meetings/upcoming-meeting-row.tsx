@@ -8,10 +8,8 @@ import { CircleDot, ExternalLink, Loader2, Radio } from 'lucide-react'
 
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import { useNow } from '#hooks/use-now'
-import {
-  formatMeetingTimeRange,
-  getUpcomingMeetingStatus
-} from '#lib/format-meeting-time'
+import { formatMeetingTimeRange } from '#lib/format-meeting-time'
+import { getUpcomingMeetingStatus } from '#lib/meeting-status'
 import { getUpcomingMeetingCaptureUi } from '#lib/upcoming-meeting-capture'
 
 type UpcomingMeetingRowProps = {
@@ -38,9 +36,7 @@ function UpcomingMeetingRow({ meeting }: UpcomingMeetingRowProps) {
   const timeRange = formatMeetingTimeRange(meeting.startTime, meeting.endTime)
   const statusLabel = getUpcomingMeetingStatus(meeting, now)
   const failedJoin = meeting.uiPhase === 'failed_to_join'
-  const isLiveCall =
-    meeting.uiPhase === 'in_call_recording' ||
-    meeting.baasStatus === 'in_call_recording'
+  const isLiveCall = meeting.uiPhase === 'in_call_recording'
   const actionError =
     captureMutation.isError && captureMutation.variables === meeting.id
 

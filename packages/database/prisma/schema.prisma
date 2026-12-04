@@ -117,7 +117,11 @@ model Meeting {
   htmlLink                        String?
   baasBotId                       String?
   baasStatus                      BaasBotStatus?
+  baasStatusCode                  String?
+  baasCheckedAt                   DateTime?
   processingStatus                ProcessingStatus     @default(idle)
+  processingAttempts              Int                  @default(0)
+  processingError                 String?
   shareSlug                       String?              @unique
   recordingR2Key                  String?
   transcriptR2Key                 String?
@@ -144,6 +148,8 @@ model Meeting {
   @@index([userId])
   @@index([userId, startTime])
   @@index([processingStatus])
+  @@index([baasBotId])
+  @@index([endTime])
   @@map("meeting")
 }
 

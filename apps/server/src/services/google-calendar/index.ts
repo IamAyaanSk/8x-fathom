@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
-import { prisma } from '@repo/db'
+import { prisma, type BaasBotStatus } from '@repo/db'
 import { createMeetingBaasClient } from '@repo/meeting-dispatch'
-import { getMeetingUiStatus } from '@repo/shared-utils/meeting'
+import { canSoftDeleteMeeting } from '@repo/shared-utils/meeting'
 import { calendar_v3, google } from 'googleapis'
 import { DateTime } from 'luxon'
 
@@ -21,6 +21,12 @@ import {
   GoogleCalendarWatchResponseSchema
 } from '#src/services/google-calendar/validations'
 import { extractMeetingUrlFromGoogleEvent } from '#src/services/meeting/index'
+
+/** Bots still trying to get in: told to leave when their event is removed. */
+const _BOT_STATUSES_TO_LEAVE = new Set<BaasBotStatus | null>([
+  'joining',
+  'in_waiting_room'
+])
 
 function _getCalendarWebhookUrl(): string {
   return `${env.BASE_URL.replace(/\/$/, '')}/api/auth${CALENDAR_WEBHOOK_PATH}`
@@ -184,48 +190,59 @@ async function _runCalendarSync(userId: string) {
         lt: syncWindowEnd.toJSDate()
       }
     },
-    select: { id: true, googleEventId: true, baasBotId: true, baasStatus: true }
+    select: {
+      id: true,
+      googleEventId: true,
+      baasBotId: true,
+      baasStatus: true,
+      processingStatus: true,
+      recordingStartedAt: true
+    }
   })
 
   for (const meeting of existingMeetingsInWindow) {
     if (validGoogleEventIds.has(meeting.googleEventId)) continue
 
-    if (meeting.baasBotId) {
-      const uiPhase = getMeetingUiStatus({
+    // Keep meetings whose bot recorded or that are processing
+    if (!canSoftDeleteMeeting(meeting)) continue
+
+    // Soft delete keeps the row and its storage keys. The bot is told to
+    // leave, so clear it and a restored event comes back dispatchable. The
+    // write only applies if the meeting hasn't moved on since it was read.
+    const deleted = await prisma.meeting.updateMany({
+      where: {
+        id: meeting.id,
+        deletedAt: null,
+        baasBotId: meeting.baasBotId,
         baasStatus: meeting.baasStatus,
-        processingStatus: 'idle'
-      })
+        processingStatus: meeting.processingStatus,
+        recordingStartedAt: null
+      },
+      data: {
+        deletedAt: new Date(),
+        baasBotId: null,
+        baasStatus: null,
+        baasStatusCode: null
+      }
+    })
 
-      // Bot is past the joining stage, so keep the meeting and its recordings
-      if (
-        uiPhase !== 'starting_soon' &&
-        uiPhase !== 'joining' &&
-        uiPhase !== 'in_waiting_room'
-      )
-        continue
-
-      const client = createMeetingBaasClient(env.MEETINGBAAS_API_KEY)
-      const leaveResult = await client.leaveBot({
-        bot_id: meeting.baasBotId
-      })
-
-      if (!leaveResult.success)
-        console.error(
-          `Bot failed to leave a deleted event ${meeting.id} ${JSON.stringify(leaveResult, null, 2)}`
-        )
+    if (
+      deleted.count === 0 ||
+      !meeting.baasBotId ||
+      !_BOT_STATUSES_TO_LEAVE.has(meeting.baasStatus)
+    ) {
+      continue
     }
 
-    // Soft delete keeps the row and its storage keys. The bot was told to
-    // leave, so clear it and a restored event comes back dispatchable.
-    await prisma.meeting.update({
-      where: {
-        googleEventId_userId: {
-          userId,
-          googleEventId: meeting.googleEventId
-        }
-      },
-      data: { deletedAt: new Date(), baasBotId: null, baasStatus: null }
+    const client = createMeetingBaasClient(env.MEETINGBAAS_API_KEY)
+    const leaveResult = await client.leaveBot({
+      bot_id: meeting.baasBotId
     })
+
+    if (!leaveResult.success)
+      console.error(
+        `Bot failed to leave a deleted event ${meeting.id} ${JSON.stringify(leaveResult, null, 2)}`
+      )
   }
 
   await prisma.calendarWatch

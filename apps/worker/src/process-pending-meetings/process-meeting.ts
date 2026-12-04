@@ -6,6 +6,7 @@ import {
 import { prisma } from '@repo/db'
 import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
 
+import { getErrorMessage } from '#src/error'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingEmbeddings } from '#src/process-pending-meetings/ingest-embeddings'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
@@ -19,10 +20,6 @@ type TranscriptStepParams = {
   meetingId: string
   meetingTitle: string
   transcript: string
-}
-
-function _errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown error'
 }
 
 /** Returns the error message, or null on success. */
@@ -47,7 +44,7 @@ async function _runSummaryStep({
     return null
   } catch (error) {
     console.error(`Summary generation failed for ${meetingId}:`, error)
-    return `Summary: ${_errorMessage(error)}`
+    return `Summary: ${getErrorMessage(error)}`
   }
 }
 
@@ -87,7 +84,7 @@ async function _runActionItemsStep({
     return null
   } catch (error) {
     console.error(`Action items generation failed for ${meetingId}:`, error)
-    return `Action items: ${_errorMessage(error)}`
+    return `Action items: ${getErrorMessage(error)}`
   }
 }
 
@@ -128,7 +125,7 @@ async function _runTranscriptArtifactSteps(
     rawTranscript = await getR2ObjectUtf8(meeting.transcriptR2Key)
   } catch (error) {
     console.error(`Transcript load failed for ${meetingId}:`, error)
-    return [`Transcript load: ${_errorMessage(error)}`]
+    return [`Transcript load: ${getErrorMessage(error)}`]
   }
 
   let transcript: string
@@ -212,10 +209,11 @@ export async function processMeeting(
     }
   })
 
-  if (finished.count > 0 || !(await _isStillProcessing(meetingId))) {
+  if (finished.count > 0) {
     return
   }
 
+  // Changes nothing if a step failed the meeting meanwhile.
   await scheduleMeetingRetry({
     meetingId,
     status: 'processing',

@@ -115,14 +115,10 @@ async function claimMeetingRows(
   }))
 }
 
-function _retryDelayMs(attempts: number): number {
-  const index = Math.min(Math.max(attempts, 1), RETRY_DELAYS_MS.length) - 1
-  return RETRY_DELAYS_MS[index] ?? Math.max(...RETRY_DELAYS_MS)
-}
-
 /**
  * Records a temporary failure. The lease doubles as "not before", so the
- * meeting is claimed again after the backoff, or failed at the limit.
+ * meeting is claimed again after the backoff, or failed at the limit. A
+ * meeting that already left `status` is left alone.
  */
 async function scheduleMeetingRetry({
   meetingId,
@@ -135,14 +131,18 @@ async function scheduleMeetingRetry({
     return
   }
 
-  const delayMs = _retryDelayMs(attempts)
-  await prisma.meeting.updateMany({
+  // attempts is 1–6 here: the limit was handled above.
+  const delayMs = RETRY_DELAYS_MS[attempts - 1] ?? Math.max(...RETRY_DELAYS_MS)
+  const scheduled = await prisma.meeting.updateMany({
     where: { id: meetingId, processingStatus: status },
     data: {
       processingLeaseExpiresAt: new Date(Date.now() + delayMs),
       processingError: error
     }
   })
+  if (scheduled.count === 0) {
+    return
+  }
   console.warn(
     `Retrying ${meetingId} in ${Math.round(delayMs / 1000)}s (attempt ${attempts}): ${error}`
   )

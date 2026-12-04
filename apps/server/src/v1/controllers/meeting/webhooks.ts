@@ -81,6 +81,7 @@ const postMeetingBaasWebhookController = async (
       await applyBotStatusChange({
         meetingId: meeting.id,
         botId,
+        status,
         code,
         recordingStartedAt:
           parseValidDate(start_time) ?? parseValidDate(created_at) ?? new Date()

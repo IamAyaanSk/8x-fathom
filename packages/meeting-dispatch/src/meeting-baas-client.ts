@@ -66,4 +66,4 @@ async function getBotArtifacts(
 }
 
 export { createMeetingBaasClient, getBotArtifacts }
-export type { BotArtifacts, GetBotArtifactsResult, MeetingBaasClient }
+export type { MeetingBaasClient }

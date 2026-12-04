@@ -7,6 +7,7 @@ import { R2UploadError } from '@repo/r2'
 import { baasSignedArtifactUrlsSchema } from '@repo/shared-validations/meeting'
 
 import { env } from '#src/env'
+import { getErrorMessage } from '#src/error'
 import {
   ARTIFACT_IMPORT_BATCH_SIZE,
   ARTIFACT_IMPORT_FETCH_TIMEOUT_MS,
@@ -65,10 +66,6 @@ async function _lockImportingMeetingRows(
   `
 }
 
-function _errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown error'
-}
-
 /**
  * Signed URLs expire 4 hours after they were issued. Fetches fresh ones so
  * the next tick can retry, or fails the import if the artifacts are gone.
@@ -121,7 +118,7 @@ async function _handleImportError(
   botId: string | null,
   error: unknown
 ): Promise<void> {
-  const message = _errorMessage(error)
+  const message = getErrorMessage(error)
 
   if (error instanceof R2UploadError) {
     if (_EXPIRED_URL_STATUS_CODES.has(error.statusCode)) {

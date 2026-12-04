@@ -1,6 +1,7 @@
 import { Prisma, prisma } from '@repo/db'
 
 import { env } from '#src/env'
+import { getErrorMessage } from '#src/error'
 import {
   MEETING_PROCESSING_LEASE_MS,
   PENDING_PROCESSING_BATCH_SIZE,
@@ -88,7 +89,7 @@ export async function processPendingMeetings() {
             meetingId: claim.id,
             status: 'processing',
             attempts: claim.attempts,
-            error: error instanceof Error ? error.message : 'Unknown error'
+            error: getErrorMessage(error)
           })
         }
       })

@@ -1,11 +1,10 @@
 import { prisma, type Prisma } from '@repo/db'
 import {
   getBaasStatusPredecessors,
-  isBaasLiveStatus,
-  isParticipantBot,
-  mapBaasStatusCode
+  isParticipantBot
 } from '@repo/shared-utils/meeting'
 import type {
+  BaasLiveStatus,
   BaasSignedArtifactUrls,
   BaasStatusToProcess,
   MeetingBaasParticipant
@@ -21,6 +20,8 @@ import type {
 type ApplyBotStatusChangeParams = {
   meetingId: string
   botId: string
+  /** The status `code` maps to. */
+  status: BaasLiveStatus
   code: string
   recordingStartedAt?: Date | null
 }
@@ -76,21 +77,14 @@ async function findMeetingForBot(
   })
 }
 
-/**
- * Moves a live bot forward to the status the code maps to. Codes that don't
- * map to a live status are ignored. Returns whether the status changed.
- */
+/** Moves a live bot forward to `status`. Returns whether the status changed. */
 async function applyBotStatusChange({
   meetingId,
   botId,
+  status,
   code,
   recordingStartedAt
 }: ApplyBotStatusChangeParams): Promise<boolean> {
-  const status = mapBaasStatusCode(code)
-  if (!status || !isBaasLiveStatus(status)) {
-    return false
-  }
-
   const updated = await prisma.meeting.updateMany({
     where: {
       id: meetingId,
@@ -190,9 +184,4 @@ export {
   findMeetingForBot,
   markBotCompleted,
   markBotFailed
-}
-export type {
-  ApplyBotStatusChangeParams,
-  MarkBotCompletedParams,
-  MarkBotFailedParams
 }

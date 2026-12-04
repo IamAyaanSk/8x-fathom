@@ -4,7 +4,10 @@ import { embeddingToPgVectorLiteral, generateEmbeddings } from '@repo/ai'
 import { prisma } from '@repo/db'
 import { getMeetingTranscriptData } from '@repo/shared-utils/meeting'
 
-import { UnrecoverableTranscriptArtifactError } from '#src/error'
+import {
+  getErrorMessage,
+  UnrecoverableTranscriptArtifactError
+} from '#src/error'
 import { TRANSCRIPT_CHUNK_MAX_CHARS } from '#src/process-pending-meetings/constants'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
 import { extendMeetingProcessingLease, failMeetingProcessing } from '#src/utils'
@@ -167,7 +170,7 @@ export async function ingestMeetingEmbeddings(
       error
     )
 
-    const reason = `Transcript embeddings: ${error instanceof Error ? error.message : 'Unknown error'}`
+    const reason = `Transcript embeddings: ${getErrorMessage(error)}`
     if (error instanceof UnrecoverableTranscriptArtifactError) {
       await failMeetingProcessing(meetingId, reason)
     }

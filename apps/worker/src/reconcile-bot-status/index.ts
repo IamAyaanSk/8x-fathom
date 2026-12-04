@@ -131,6 +131,7 @@ async function _reconcileMeeting(
     return applyBotStatusChange({
       meetingId,
       botId,
+      status,
       code,
       recordingStartedAt: parseValidDate(updated_at)
     })

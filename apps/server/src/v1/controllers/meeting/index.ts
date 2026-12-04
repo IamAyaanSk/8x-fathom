@@ -84,7 +84,9 @@ const getMeetingsUpcomingController = async (
             }
           }
         ],
-        startTime: { gte: now, lt: upcomingWindowEndsAt },
+        // Meetings in progress stay listed until they end, so a failed join
+        // can still be retried.
+        startTime: { lt: upcomingWindowEndsAt },
         endTime: { gt: now }
       },
       orderBy: { startTime: 'asc' },

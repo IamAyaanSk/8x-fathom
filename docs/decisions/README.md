@@ -4,17 +4,18 @@ Architecture Decision Records (ADRs). One file per decision. Records are never e
 
 New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next number) and add it below.
 
-| #                                           | Decision                                           | Status   |
-| ------------------------------------------- | -------------------------------------------------- | -------- |
-| [0001](0001-meetingbaas-bot-api.md)         | MeetingBaas v2 Bot API; artifacts copied to our R2 | Accepted |
-| [0002](0002-google-auth-better-auth.md)     | Google sign-in via Better Auth                     | Accepted |
-| [0003](0003-calendar-ingestion.md)          | Google Calendar watch via Better Auth plugin       | Accepted |
-| [0004](0004-postgres-as-queue.md)           | Postgres row locks instead of a job queue          | Accepted |
-| [0005](0005-no-live-transcript.md)          | No live transcript; web in-call companion          | Accepted |
-| [0006](0006-demo-account.md)                | Read-only demo account                             | Accepted |
-| [0007](0007-ai-providers.md)                | Workers AI in prod, LM Studio in dev               | Accepted |
-| [0008](0008-archive-overlay.md)             | Archive overlay after shutdown                     | Accepted |
-| [0009](0009-per-user-meeting-uniqueness.md) | Meeting uniqueness per user and event              | Accepted |
-| [0010](0010-bot-dispatch-lease.md)          | Bot dispatch claims a lease, not a held lock       | Accepted |
-| [0011](0011-absolute-session-lifetime.md)   | Sessions expire 7 days after sign-in               | Accepted |
-| [0012](0011-meeting-soft-delete.md)         | Meetings are soft deleted via `deletedAt`          | Accepted |
+| #                                           | Decision                                             | Status   |
+| ------------------------------------------- | ---------------------------------------------------- | -------- |
+| [0001](0001-meetingbaas-bot-api.md)         | MeetingBaas v2 Bot API; artifacts copied to our R2   | Accepted |
+| [0002](0002-google-auth-better-auth.md)     | Google sign-in via Better Auth                       | Accepted |
+| [0003](0003-calendar-ingestion.md)          | Google Calendar watch via Better Auth plugin         | Accepted |
+| [0004](0004-postgres-as-queue.md)           | Postgres row locks instead of a job queue            | Accepted |
+| [0005](0005-no-live-transcript.md)          | No live transcript; web in-call companion            | Accepted |
+| [0006](0006-demo-account.md)                | Read-only demo account                               | Accepted |
+| [0007](0007-ai-providers.md)                | Workers AI in prod, LM Studio in dev                 | Accepted |
+| [0008](0008-archive-overlay.md)             | Archive overlay after shutdown                       | Accepted |
+| [0009](0009-per-user-meeting-uniqueness.md) | Meeting uniqueness per user and event                | Accepted |
+| [0010](0010-bot-dispatch-lease.md)          | Bot dispatch claims a lease, not a held lock         | Accepted |
+| [0011](0011-meeting-soft-delete.md)         | Meetings are soft deleted via `deletedAt`            | Accepted |
+| [0012](0012-absolute-session-lifetime.md)   | Sessions expire 7 days after sign-in                 | Accepted |
+| [0013](0013-meeting-state-machine.md)       | Meeting state machine: atomic, forward-only, bounded | Accepted |

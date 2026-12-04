@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
-import { prisma } from '@repo/db'
+import { prisma, type BaasBotStatus } from '@repo/db'
 import { createMeetingBaasClient } from '@repo/meeting-dispatch'
-import { getMeetingUiStatus } from '@repo/shared-utils/meeting'
+import { canSoftDeleteMeeting } from '@repo/shared-utils/meeting'
 import { calendar_v3, google } from 'googleapis'
 import { DateTime } from 'luxon'
 
@@ -21,6 +21,34 @@ import {
   GoogleCalendarWatchResponseSchema
 } from '#src/services/google-calendar/validations'
 import { extractMeetingUrlFromGoogleEvent } from '#src/services/meeting/index'
+
+/** Meeting fields owned by calendar sync. */
+type CalendarEventFields = {
+  title: string
+  startTime: Date
+  endTime: Date
+  meetingUrl: string
+  htmlLink: string | null
+}
+
+function _hasCalendarEventChanged(
+  current: CalendarEventFields,
+  next: CalendarEventFields
+): boolean {
+  return (
+    current.title !== next.title ||
+    current.startTime.getTime() !== next.startTime.getTime() ||
+    current.endTime.getTime() !== next.endTime.getTime() ||
+    current.meetingUrl !== next.meetingUrl ||
+    current.htmlLink !== next.htmlLink
+  )
+}
+
+/** Bots still trying to get in: told to leave when their event is removed. */
+const _BOT_STATUSES_TO_LEAVE = new Set<BaasBotStatus | null>([
+  'joining',
+  'in_waiting_room'
+])
 
 function _getCalendarWebhookUrl(): string {
   return `${env.BASE_URL.replace(/\/$/, '')}/api/auth${CALENDAR_WEBHOOK_PATH}`
@@ -135,8 +163,7 @@ async function _runCalendarSync(userId: string) {
     pageToken = data.nextPageToken ?? undefined
   } while (pageToken)
 
-  const validGoogleEventIds = new Set<string>()
-  let syncedCount = 0
+  const syncableEvents: { id: string; eventFields: CalendarEventFields }[] = []
 
   for (const event of events) {
     const validatedEvent = GoogleCalendarEventSchema.safeParse(event)
@@ -147,29 +174,63 @@ async function _runCalendarSync(userId: string) {
     if (!meetingUrl) continue
 
     const { id, summary, start, end, htmlLink } = validatedEvent.data
-
-    await prisma.meeting.upsert({
-      where: { googleEventId_userId: { googleEventId: id, userId } },
-      create: {
-        userId,
-        googleEventId: id,
+    syncableEvents.push({
+      id,
+      eventFields: {
         title: summary?.trim() || 'Untitled event',
         startTime: start.dateTime,
         endTime: end.dateTime,
         meetingUrl,
         htmlLink: htmlLink ?? null
-      },
-      update: {
-        googleEventId: id,
-        title: summary?.trim() || 'Untitled event',
-        startTime: start.dateTime,
-        endTime: end.dateTime,
-        meetingUrl,
-        htmlLink: htmlLink ?? null,
-        // Restores a meeting whose event was deleted and has come back
-        deletedAt: null
       }
     })
+  }
+
+  // One read for the whole sync, so unchanged events cost no query at all.
+  const existingMeetings = await prisma.meeting.findMany({
+    where: {
+      userId,
+      googleEventId: { in: syncableEvents.map((event) => event.id) }
+    },
+    select: {
+      googleEventId: true,
+      title: true,
+      startTime: true,
+      endTime: true,
+      meetingUrl: true,
+      htmlLink: true,
+      deletedAt: true
+    }
+  })
+  const existingByEventId = new Map(
+    existingMeetings.map((meeting) => [meeting.googleEventId, meeting])
+  )
+
+  const validGoogleEventIds = new Set<string>()
+  let syncedCount = 0
+
+  for (const { id, eventFields } of syncableEvents) {
+    const where = { googleEventId_userId: { googleEventId: id, userId } }
+    const existing = existingByEventId.get(id)
+
+    if (!existing) {
+      await prisma.meeting.upsert({
+        where,
+        create: { userId, googleEventId: id, ...eventFields },
+        update: { ...eventFields, deletedAt: null }
+      })
+    } else if (
+      existing.deletedAt !== null ||
+      _hasCalendarEventChanged(existing, eventFields)
+    ) {
+      // Unchanged meetings are not written, so a sync with no calendar
+      // changes costs no writes.
+      await prisma.meeting.update({
+        where,
+        // Also restores a meeting whose event was deleted and has come back
+        data: { ...eventFields, deletedAt: null }
+      })
+    }
 
     validGoogleEventIds.add(id)
     syncedCount++
@@ -184,48 +245,60 @@ async function _runCalendarSync(userId: string) {
         lt: syncWindowEnd.toJSDate()
       }
     },
-    select: { id: true, googleEventId: true, baasBotId: true, baasStatus: true }
+    select: {
+      id: true,
+      googleEventId: true,
+      baasBotId: true,
+      baasStatus: true,
+      processingStatus: true,
+      recordingStartedAt: true
+    }
   })
 
   for (const meeting of existingMeetingsInWindow) {
     if (validGoogleEventIds.has(meeting.googleEventId)) continue
 
-    if (meeting.baasBotId) {
-      const uiPhase = getMeetingUiStatus({
+    // Keep meetings whose bot recorded or that are processing
+    if (!canSoftDeleteMeeting(meeting)) continue
+
+    // Soft delete keeps the row and its storage keys. The bot is told to
+    // leave, so clear it and a restored event comes back dispatchable. The
+    // write only applies if the meeting hasn't moved on since it was read.
+    const deleted = await prisma.meeting.updateMany({
+      where: {
+        id: meeting.id,
+        deletedAt: null,
+        baasBotId: meeting.baasBotId,
         baasStatus: meeting.baasStatus,
-        processingStatus: 'idle'
-      })
+        processingStatus: meeting.processingStatus,
+        recordingStartedAt: null
+      },
+      data: {
+        deletedAt: new Date(),
+        baasBotId: null,
+        baasStatus: null,
+        baasStatusCode: null,
+        baasStatusUpdatedAt: null
+      }
+    })
 
-      // Bot is past the joining stage, so keep the meeting and its recordings
-      if (
-        uiPhase !== 'starting_soon' &&
-        uiPhase !== 'joining' &&
-        uiPhase !== 'in_waiting_room'
-      )
-        continue
-
-      const client = createMeetingBaasClient(env.MEETINGBAAS_API_KEY)
-      const leaveResult = await client.leaveBot({
-        bot_id: meeting.baasBotId
-      })
-
-      if (!leaveResult.success)
-        console.error(
-          `Bot failed to leave a deleted event ${meeting.id} ${JSON.stringify(leaveResult, null, 2)}`
-        )
+    if (
+      deleted.count === 0 ||
+      !meeting.baasBotId ||
+      !_BOT_STATUSES_TO_LEAVE.has(meeting.baasStatus)
+    ) {
+      continue
     }
 
-    // Soft delete keeps the row and its storage keys. The bot was told to
-    // leave, so clear it and a restored event comes back dispatchable.
-    await prisma.meeting.update({
-      where: {
-        googleEventId_userId: {
-          userId,
-          googleEventId: meeting.googleEventId
-        }
-      },
-      data: { deletedAt: new Date(), baasBotId: null, baasStatus: null }
+    const client = createMeetingBaasClient(env.MEETINGBAAS_API_KEY)
+    const leaveResult = await client.leaveBot({
+      bot_id: meeting.baasBotId
     })
+
+    if (!leaveResult.success)
+      console.error(
+        `Bot failed to leave a deleted event ${meeting.id} ${JSON.stringify(leaveResult, null, 2)}`
+      )
   }
 
   await prisma.calendarWatch

@@ -1,9 +1,9 @@
 import {
   meetingBaasChatMessagesFileSchema,
   meetingBaasOutputTranscriptionSchema,
-  BAAS_STATUS_MAP,
-  BAAS_STATUS_RANK,
-  BAAS_WEBHOOK_STATUS_TO_PROCESS_MAP,
+  BAAS_LIVE_STATUSES,
+  BAAS_STATUS_CODE_MAP,
+  type BaasLiveStatus,
   type BaasStatusToProcess,
   type MeetingProcessingStatus,
   type UIMeetStatus
@@ -12,16 +12,55 @@ import { DateTime } from 'luxon'
 
 import { MEETING_CAPTURE_LEAD_MS } from './constants.js'
 
-function mapBaasStatus(status: string) {
-  return BAAS_STATUS_MAP[status] ?? undefined
+/** Our bot status for a MeetingBaas status code, or undefined if unknown. */
+function mapBaasStatusCode(code: string): BaasStatusToProcess | undefined {
+  return Object.hasOwn(BAAS_STATUS_CODE_MAP, code)
+    ? BAAS_STATUS_CODE_MAP[code]
+    : undefined
 }
 
-function mapWebhookStatusToProcessStatus(status: string) {
-  return BAAS_WEBHOOK_STATUS_TO_PROCESS_MAP[status] ?? undefined
+function isBaasLiveStatus(
+  status: BaasStatusToProcess | null
+): status is BaasLiveStatus {
+  return BAAS_LIVE_STATUSES.some((liveStatus) => liveStatus === status)
 }
 
-function getBaasStatusRank(status: BaasStatusToProcess) {
-  return BAAS_STATUS_RANK[status]
+/**
+ * The live statuses a bot may move to `target` from. Statuses only move
+ * forward; `completed` and `failed` are reachable from every live status.
+ * Callers also allow `baasStatus = null` (no status received yet).
+ */
+function getBaasStatusPredecessors(
+  target: BaasStatusToProcess
+): BaasLiveStatus[] {
+  if (!isBaasLiveStatus(target)) {
+    return [...BAAS_LIVE_STATUSES]
+  }
+  return BAAS_LIVE_STATUSES.slice(0, BAAS_LIVE_STATUSES.indexOf(target))
+}
+
+const _SOFT_DELETABLE_BAAS_STATUSES = new Set<BaasStatusToProcess>([
+  'joining',
+  'in_waiting_room',
+  'failed'
+])
+
+type CanSoftDeleteMeetingArgs = {
+  baasStatus: BaasStatusToProcess | null
+  processingStatus: MeetingProcessingStatus
+  recordingStartedAt: Date | null
+}
+
+/** A meeting may be soft deleted only if nothing was recorded or processed. */
+function canSoftDeleteMeeting({
+  baasStatus,
+  processingStatus,
+  recordingStartedAt
+}: CanSoftDeleteMeetingArgs): boolean {
+  if (recordingStartedAt !== null || processingStatus !== 'idle') {
+    return false
+  }
+  return baasStatus === null || _SOFT_DELETABLE_BAAS_STATUSES.has(baasStatus)
 }
 
 type GetMeetingUiStatusArgs = {
@@ -63,7 +102,7 @@ function getMeetingUiStatus({
   return 'joining'
 }
 
-const ACTIVE_BOT_UI_STATUSES = new Set<UIMeetStatus>([
+const _ACTIVE_BOT_UI_STATUSES = new Set<UIMeetStatus>([
   'joining',
   'in_waiting_room',
   'in_call_recording',
@@ -72,10 +111,10 @@ const ACTIVE_BOT_UI_STATUSES = new Set<UIMeetStatus>([
 ])
 
 function isActiveMeetingBotUiPhase(status: UIMeetStatus): boolean {
-  return ACTIVE_BOT_UI_STATUSES.has(status)
+  return _ACTIVE_BOT_UI_STATUSES.has(status)
 }
 
-const MEETING_BOT_UI_LABELS: Record<UIMeetStatus, string> = {
+const _MEETING_BOT_UI_LABELS: Record<UIMeetStatus, string> = {
   starting_soon: 'Starting soon',
   joining: 'Joining…',
   in_waiting_room: 'In waiting room…',
@@ -87,14 +126,8 @@ const MEETING_BOT_UI_LABELS: Record<UIMeetStatus, string> = {
   failed_processing: 'Failed processing'
 }
 
-function getMeetingBotUiLabel(
-  status: UIMeetStatus,
-  baasStatus?: BaasStatusToProcess | null
-): string {
-  if (status === 'joining' && baasStatus === 'in_waiting_room') {
-    return 'In waiting room…'
-  }
-  return MEETING_BOT_UI_LABELS[status]
+function getMeetingBotUiLabel(status: UIMeetStatus): string {
+  return _MEETING_BOT_UI_LABELS[status]
 }
 
 function _parseStartMs(startTimeIso: string): number | null {
@@ -237,19 +270,18 @@ function isParticipantBot(name: string) {
 }
 
 export {
-  mapWebhookStatusToProcessStatus,
-  mapBaasStatus,
+  mapBaasStatusCode,
+  isBaasLiveStatus,
+  getBaasStatusPredecessors,
+  canSoftDeleteMeeting,
   getMeetingChatMessagesData,
   getMeetingTranscriptData,
-  getBaasStatusRank,
   getMeetingUiStatus,
   formatMeetingBaasTranscriptForAgent,
   isParticipantBot,
   isInBotJoiningSoonWindow,
   isMeetingEnded,
   isManualCaptureAllowed,
-  ACTIVE_BOT_UI_STATUSES,
   isActiveMeetingBotUiPhase,
-  MEETING_BOT_UI_LABELS,
   getMeetingBotUiLabel
 }

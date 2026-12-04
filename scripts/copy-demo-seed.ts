@@ -306,13 +306,13 @@ async function main() {
           "baasBotId", "baasStatus", "processingStatus", "shareSlug", "recordingR2Key", "transcriptR2Key",
           "chatMessagesR2Key", "baasSignedArtifactUrls", "artifactsImportedAt", "recordingStartedAt",
           "summary", "actionItemsExtractedAt", "chatMessagesIngestedAt", "transcriptEmbeddingsExtractedAt",
-          "processingLeaseExpiresAt", "createdAt", "updatedAt"
+          "processingLeaseExpiresAt", "baasStatusUpdatedAt", "createdAt", "updatedAt"
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8,
           $9, $10, $11, $12, $13, $14,
           $15, $16, $17, $18,
           $19, $20, $21, $22,
-          $23, NOW(), NOW()
+          $23, $24, NOW(), NOW()
         )`,
         [
           targetMeetingId,
@@ -339,7 +339,8 @@ async function main() {
           sourceMeeting.actionItemsExtractedAt,
           sourceMeeting.chatMessagesIngestedAt,
           sourceMeeting.transcriptEmbeddingsExtractedAt,
-          null
+          null,
+          baasStatus === null ? null : now
         ]
       )
 

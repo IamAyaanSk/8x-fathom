@@ -4,7 +4,10 @@ import { embeddingToPgVectorLiteral, generateEmbeddings } from '@repo/ai'
 import { prisma } from '@repo/db'
 import { getMeetingTranscriptData } from '@repo/shared-utils/meeting'
 
-import { UnrecoverableTranscriptArtifactError } from '#src/error'
+import {
+  getErrorMessage,
+  UnrecoverableTranscriptArtifactError
+} from '#src/error'
 import { TRANSCRIPT_CHUNK_MAX_CHARS } from '#src/process-pending-meetings/constants'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
 import { extendMeetingProcessingLease, failMeetingProcessing } from '#src/utils'
@@ -82,9 +85,10 @@ function _buildTranscriptChunks(
   return chunks
 }
 
+/** Returns the error message, or null on success or when already done. */
 export async function ingestMeetingEmbeddings(
   meetingId: string
-): Promise<void> {
+): Promise<string | null> {
   const meeting = await prisma.meeting.findUnique({
     where: { id: meetingId },
     select: {
@@ -95,18 +99,13 @@ export async function ingestMeetingEmbeddings(
   })
 
   if (!meeting || meeting.transcriptEmbeddingsExtractedAt !== null) {
-    return
+    return null
   }
 
   if (!meeting.transcriptR2Key) {
-    console.error(
-      `Transcript embeddings skipped for ${meetingId}: missing transcriptR2Key`
-    )
-    await failMeetingProcessing(
-      meetingId,
-      'Missing transcript artifact in storage'
-    )
-    return
+    const reason = 'Missing transcript artifact in storage'
+    await failMeetingProcessing(meetingId, reason)
+    return reason
   }
 
   try {
@@ -126,6 +125,17 @@ export async function ingestMeetingEmbeddings(
     }
 
     await prisma.$transaction(async (tx) => {
+      // Set the marker first: a run that outlived its lease and races a
+      // newer one matches no row here and writes no chunks.
+      const marked = await tx.meeting.updateMany({
+        where: { id: meeting.id, transcriptEmbeddingsExtractedAt: null },
+        data: { transcriptEmbeddingsExtractedAt: new Date() }
+      })
+
+      if (marked.count === 0) {
+        return
+      }
+
       await tx.transcriptChunk.deleteMany({
         where: { meetingId: meeting.id }
       })
@@ -152,23 +162,18 @@ export async function ingestMeetingEmbeddings(
           vectorLiteral
         )
       }
-
-      await tx.meeting.update({
-        where: { id: meeting.id },
-        data: { transcriptEmbeddingsExtractedAt: new Date() }
-      })
     })
+    return null
   } catch (error) {
     console.error(
       `Transcript embeddings ingest failed for ${meetingId}: `,
       error
     )
 
+    const reason = `Transcript embeddings: ${getErrorMessage(error)}`
     if (error instanceof UnrecoverableTranscriptArtifactError) {
-      await failMeetingProcessing(
-        meetingId,
-        `Transcript embeddings: ${error.message}`
-      )
+      await failMeetingProcessing(meetingId, reason)
     }
+    return reason
   }
 }

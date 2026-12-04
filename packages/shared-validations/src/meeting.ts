@@ -21,43 +21,55 @@ export const BAAS_STATUS_TO_PROCESS = [
 
 export type BaasStatusToProcess = (typeof BAAS_STATUS_TO_PROCESS)[number]
 
-export const BAAS_STATUS_MAP: Record<string, BaasStatusToProcess> = {
-  joining: 'joining',
-  in_waiting_room: 'in_waiting_room',
-  in_call_recording: 'in_call_recording',
-  transcribing: 'transcribing',
-  completed: 'completed',
-  failed: 'failed'
-}
-
-export const BAAS_STATUS_RANK: Record<BaasStatusToProcess, number> = {
-  joining: 1,
-  in_waiting_room: 2,
-  in_call_recording: 3,
-  transcribing: 4,
-  completed: 5,
-  failed: 6
-} as const
-
-export const BAAS_WEBHOOK_STATUS_TO_PROCESS = [
+/** Statuses of a bot that is still running, in forward order. */
+export const BAAS_LIVE_STATUSES = [
   'joining',
   'in_waiting_room',
   'in_call_recording',
   'transcribing'
 ] as const
 
-export type BaasWebHookStatusToProcess =
-  (typeof BAAS_WEBHOOK_STATUS_TO_PROCESS)[number]
+export type BaasLiveStatus = (typeof BAAS_LIVE_STATUSES)[number]
 
-export const BAAS_WEBHOOK_STATUS_TO_PROCESS_MAP: Record<
-  string,
-  BaasWebHookStatusToProcess
-> = {
+/**
+ * Every MeetingBaas bot status code (detailed and simplified) mapped onto our
+ * bot status. Codes not listed here are unknown and must be ignored.
+ * `completed` and the failure codes are only trusted from the status poll:
+ * webhooks complete or fail a bot through `bot.completed` / `bot.failed`,
+ * because a failure-looking `bot.status_change` may be followed by `retrying`.
+ */
+export const BAAS_STATUS_CODE_MAP: Record<string, BaasStatusToProcess> = {
+  queued: 'joining',
+  pickup_delayed: 'joining',
+  awaiting_reconciliation: 'joining',
+  joining_call: 'joining',
   joining: 'joining',
+  retrying: 'joining',
   in_waiting_room: 'in_waiting_room',
+  in_waiting_for_host: 'in_waiting_room',
+  in_call_not_recording: 'in_waiting_room',
   in_call_recording: 'in_call_recording',
-  transcribing: 'transcribing'
-} as const
+  recording_paused: 'in_call_recording',
+  recording_resumed: 'in_call_recording',
+  call_ended: 'transcribing',
+  recording_succeeded: 'transcribing',
+  api_request_stop: 'transcribing',
+  transcribing: 'transcribing',
+  completed: 'completed',
+  failed: 'failed',
+  bot_rejected: 'failed',
+  bot_removed: 'failed',
+  bot_removed_too_early: 'failed',
+  waiting_room_timeout: 'failed',
+  invalid_meeting_url: 'failed',
+  meeting_error: 'failed',
+  recording_failed: 'failed',
+  transcription_failed: 'failed',
+  MEET_LOGIN_UNAVAILABLE: 'failed',
+  MEET_LOGIN_REQUIRED: 'failed',
+  MEET_LOGIN_FAILED_SAML_REJECTED: 'failed',
+  MEET_LOGIN_FAILED_TIMEOUT: 'failed'
+}
 
 export const MEETING_PROCESSING_STATUS = [
   'idle',

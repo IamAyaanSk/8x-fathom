@@ -109,27 +109,72 @@ model Meeting {
   id                              String               @id @default(cuid())
   userId                          String
   user                            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Google Calendar event id (one instance of a recurring event). Unique per user.
   googleEventId                   String
   title                           String
   startTime                       DateTime
   endTime                         DateTime
+  /// Video call link the bot joins, taken from the calendar event.
   meetingUrl                      String
+  /// The event's page in Google Calendar.
   htmlLink                        String?
+  /// MeetingBaas bot sent to this meeting. Set only by dispatch, cleared by
+  /// soft delete. Null before a bot is sent and while dispatch waits for
+  /// createBot (ADR 0010).
   baasBotId                       String?
+  /// Bot lifecycle, forward only (ADR 0013). Null until a bot is dispatched.
   baasStatus                      BaasBotStatus?
+  /// The MeetingBaas status or error code behind baasStatus, or one of ours:
+  /// `stale` (closed by the stale sweep), `create_bot_<http status>` (createBot
+  /// rejected the meeting).
+  baasStatusCode                  String?
+  /// When baasStatus was last written; null exactly when baasStatus is null.
+  /// The status poll uses it to skip bots whose webhooks are still arriving.
+  baasStatusUpdatedAt             DateTime?
+  /// When the status poll last asked MeetingBaas about this bot. The poll
+  /// checks the oldest first.
+  baasCheckedAt                   DateTime?
+  /// After the call: idle → importing → pending → processing → ready | failed
+  /// (ADR 0013).
   processingStatus                ProcessingStatus     @default(idle)
+  /// Attempts of the current stage (import, then processing), capped at 7.
+  /// Reset to 0 when each stage starts.
+  processingAttempts              Int                  @default(0)
+  /// Last import or processing failure reason; cleared on success.
+  processingError                 String?
+  /// Slug of the public share link. Set when a ready meeting is first shared.
   shareSlug                       String?              @unique
+  /// R2 key of the recording, copied from MeetingBaas by the import.
   recordingR2Key                  String?
+  /// R2 key of the transcript, copied from MeetingBaas by the import.
   transcriptR2Key                 String?
+  /// R2 key of the chat log, copied from MeetingBaas by the import.
   chatMessagesR2Key               String?
+  /// MeetingBaas signed download URLs (valid 4 hours). Held only until the
+  /// import has copied the files to R2.
   baasSignedArtifactUrls          Json?
+  /// When the import finished copying the artifacts to R2.
   artifactsImportedAt             DateTime?
+  /// When the bot started recording. Write-once: live highlights and notes are
+  /// timed from it. Once set, the meeting never gets a new bot and is never
+  /// soft deleted.
   recordingStartedAt              DateTime?
+  /// AI summary. Processing writes it only while it is null; the user can
+  /// regenerate it.
   summary                         String?
+  /// Step marker: action items were extracted. Ready needs this, summary and
+  /// transcriptEmbeddingsExtractedAt.
   actionItemsExtractedAt          DateTime?
+  /// Step marker: chat messages were stored. Best effort, not needed for ready.
   chatMessagesIngestedAt          DateTime?
+  /// Step marker: transcript chunks and their embeddings were stored.
   transcriptEmbeddingsExtractedAt DateTime?
+  /// Lease of whoever is working on the meeting: dispatch (2 min while
+  /// createBot runs), or the import or processing worker. Also the "not before"
+  /// time of a scheduled retry. Null or in the past means free.
   processingLeaseExpiresAt        DateTime?
+  /// Soft delete: set when the calendar event is removed (ADR 0011). Every
+  /// query must filter `deletedAt: null`.
   deletedAt                       DateTime?
   highlights                      Highlight[]
   scratchpadEntries               ScratchpadEntry[]
@@ -138,12 +183,16 @@ model Meeting {
   participants                    MeetingParticipant[]
   chatMessages                    MeetingChatMessage[]
   createdAt                       DateTime             @default(now())
+  /// Bumped by any write to the meeting. Not a bot status signal: use
+  /// baasStatusUpdatedAt.
   updatedAt                       DateTime             @updatedAt
 
   @@unique([googleEventId, userId])
   @@index([userId])
   @@index([userId, startTime])
   @@index([processingStatus])
+  @@index([baasBotId])
+  @@index([endTime])
   @@map("meeting")
 }
 

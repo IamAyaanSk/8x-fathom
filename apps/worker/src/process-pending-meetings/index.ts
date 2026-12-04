@@ -1,21 +1,27 @@
 import { Prisma, prisma } from '@repo/db'
 
 import { env } from '#src/env'
+import { getErrorMessage } from '#src/error'
 import {
   MEETING_PROCESSING_LEASE_MS,
   PENDING_PROCESSING_BATCH_SIZE,
   PENDING_PROCESSING_TRANSACTION_TIMEOUT_MS
 } from '#src/process-pending-meetings/constants'
 import { processMeeting } from '#src/process-pending-meetings/process-meeting'
+import {
+  claimMeetingRows,
+  scheduleMeetingRetry,
+  type LockedMeetingAttemptRow
+} from '#src/utils'
 
-type LockedPendingMeetingRow = {
-  id: string
-}
-
+/**
+ * Pending meetings, and processing ones whose lease expired: a crashed run,
+ * or a retry whose backoff (stored as the lease) has passed.
+ */
 async function _lockPendingMeetingRows(
   tx: Prisma.TransactionClient,
   limit: number
-): Promise<LockedPendingMeetingRow[]> {
+): Promise<LockedMeetingAttemptRow[]> {
   const demoUserFilter = env.DEMO_USER_EMAIL
     ? Prisma.sql`
         AND NOT EXISTS (
@@ -27,27 +33,19 @@ async function _lockPendingMeetingRows(
       `
     : Prisma.empty
 
-  return tx.$queryRaw<LockedPendingMeetingRow[]>`
-    SELECT m.id
+  return tx.$queryRaw<LockedMeetingAttemptRow[]>`
+    SELECT m.id, m."processingAttempts" AS "processingAttempts"
     FROM meeting m
-    WHERE (
-      m."processingStatus" = 'pending'::"ProcessingStatus"
-      OR (
-        m."processingStatus" = 'processing'::"ProcessingStatus"
-        AND (
-          m.summary IS NULL
-          OR m."actionItemsExtractedAt" IS NULL
-          OR m."chatMessagesIngestedAt" IS NULL
-          OR m."transcriptEmbeddingsExtractedAt" IS NULL
-        )
-        AND (
-          m."processingLeaseExpiresAt" IS NULL
-          OR m."processingLeaseExpiresAt" < NOW()
-        )
+    WHERE m."processingStatus" IN (
+        'pending'::"ProcessingStatus",
+        'processing'::"ProcessingStatus"
       )
-    )
-    AND m."deletedAt" IS NULL
-    ${demoUserFilter}
+      AND (
+        m."processingLeaseExpiresAt" IS NULL
+        OR m."processingLeaseExpiresAt" < NOW()
+      )
+      AND m."deletedAt" IS NULL
+      ${demoUserFilter}
     ORDER BY m."updatedAt" ASC
     LIMIT ${limit}
     FOR UPDATE OF m SKIP LOCKED
@@ -56,48 +54,43 @@ async function _lockPendingMeetingRows(
 
 export async function processPendingMeetings() {
   try {
-    const leaseExpiresAt = new Date(Date.now() + MEETING_PROCESSING_LEASE_MS)
-
-    const meetingIds = await prisma.$transaction(
+    const claims = await prisma.$transaction(
       async (tx) => {
         const rows = await _lockPendingMeetingRows(
           tx,
           PENDING_PROCESSING_BATCH_SIZE
         )
-        const ids = rows.map((row) => row.id)
-
-        if (ids.length > 0) {
-          await tx.meeting.updateMany({
-            where: { id: { in: ids } },
-            data: {
-              processingStatus: 'processing',
-              processingLeaseExpiresAt: leaseExpiresAt
-            }
-          })
-        }
-
-        return ids
+        return claimMeetingRows(tx, rows, {
+          leaseMs: MEETING_PROCESSING_LEASE_MS,
+          status: 'processing'
+        })
       },
       { timeout: PENDING_PROCESSING_TRANSACTION_TIMEOUT_MS }
     )
 
-    if (meetingIds.length === 0) {
+    if (claims.length === 0) {
       return
     }
 
     console.log(
-      `Pending processing: picked ${meetingIds.length} meeting${meetingIds.length === 1 ? '' : 's'}`
+      `Pending processing: picked ${claims.length} meeting${claims.length === 1 ? '' : 's'}`
     )
 
     await Promise.all(
-      meetingIds.map(async (meetingId) => {
+      claims.map(async (claim) => {
         try {
-          await processMeeting(meetingId)
+          await processMeeting(claim.id, claim.attempts)
         } catch (error) {
           console.error(
-            `Unexpected meeting artifacts error for ${meetingId}: `,
+            `Unexpected meeting processing error for ${claim.id}: `,
             error
           )
+          await scheduleMeetingRetry({
+            meetingId: claim.id,
+            status: 'processing',
+            attempts: claim.attempts,
+            error: getErrorMessage(error)
+          })
         }
       })
     )

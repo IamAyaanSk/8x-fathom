@@ -5,5 +5,15 @@ export {
   type DispatchDueResult,
   type DispatchResult
 } from './bot-dispatch.js'
-export { createMeetingBaasClient } from './meeting-baas-client.js'
+export {
+  applyBotStatusChange,
+  findMeetingForBot,
+  markBotCompleted,
+  markBotFailed
+} from './bot-status.js'
+export {
+  createMeetingBaasClient,
+  getBotArtifacts,
+  type MeetingBaasClient
+} from './meeting-baas-client.js'
 export { MEETING_BAAS_WEBHOOK_PATH } from './constants.js'

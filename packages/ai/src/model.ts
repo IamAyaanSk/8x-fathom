@@ -2,19 +2,37 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { EmbeddingModel, LanguageModel } from 'ai'
 import { createWorkersAI } from 'workers-ai-provider'
 
+/**
+ * Hard limit for one AI request. It keeps a processing run well inside its
+ * 45 min lease, so a hung call fails and retries instead of a second run
+ * starting the same (billed) calls alongside it.
+ */
+const _AI_REQUEST_TIMEOUT_MS = 10 * 60_000
+
+/** fetch with the time limit, keeping any signal the caller passed. */
+const _fetchWithTimeout: typeof globalThis.fetch = (input, init) => {
+  const timeout = AbortSignal.timeout(_AI_REQUEST_TIMEOUT_MS)
+  return fetch(input, {
+    ...init,
+    signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+  })
+}
+
 // Use the Workers AI REST API directly. The AI Gateway response shape does not
 // match what workers-ai-provider expects (embeddings miss `result`; chat misses
 // OpenAI-style `choices`), which surfaces as "Cannot read properties of
 // undefined (reading 'choices')".
 const cloudflareAI = createWorkersAI({
   apiKey: `${process.env.CLOUDFLARE_API_TOKEN}`,
-  accountId: `${process.env.CLOUDFLARE_ACCOUNT_ID}`
+  accountId: `${process.env.CLOUDFLARE_ACCOUNT_ID}`,
+  fetch: _fetchWithTimeout
 })
 
 const lmstudio = createOpenAICompatible({
   name: 'lmstudio',
   baseURL: process.env.LM_STUDIO_BASE_URL!,
-  apiKey: process.env.LM_STUDIO_API_KEY!
+  apiKey: process.env.LM_STUDIO_API_KEY!,
+  fetch: _fetchWithTimeout
 })
 
 export const llmModel: LanguageModel =

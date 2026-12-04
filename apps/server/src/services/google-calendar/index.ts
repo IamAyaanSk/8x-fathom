@@ -163,8 +163,7 @@ async function _runCalendarSync(userId: string) {
     pageToken = data.nextPageToken ?? undefined
   } while (pageToken)
 
-  const validGoogleEventIds = new Set<string>()
-  let syncedCount = 0
+  const syncableEvents: { id: string; eventFields: CalendarEventFields }[] = []
 
   for (const event of events) {
     const validatedEvent = GoogleCalendarEventSchema.safeParse(event)
@@ -175,26 +174,44 @@ async function _runCalendarSync(userId: string) {
     if (!meetingUrl) continue
 
     const { id, summary, start, end, htmlLink } = validatedEvent.data
-    const where = { googleEventId_userId: { googleEventId: id, userId } }
-    const eventFields: CalendarEventFields = {
-      title: summary?.trim() || 'Untitled event',
-      startTime: start.dateTime,
-      endTime: end.dateTime,
-      meetingUrl,
-      htmlLink: htmlLink ?? null
-    }
-
-    const existing = await prisma.meeting.findUnique({
-      where,
-      select: {
-        title: true,
-        startTime: true,
-        endTime: true,
-        meetingUrl: true,
-        htmlLink: true,
-        deletedAt: true
+    syncableEvents.push({
+      id,
+      eventFields: {
+        title: summary?.trim() || 'Untitled event',
+        startTime: start.dateTime,
+        endTime: end.dateTime,
+        meetingUrl,
+        htmlLink: htmlLink ?? null
       }
     })
+  }
+
+  // One read for the whole sync, so unchanged events cost no query at all.
+  const existingMeetings = await prisma.meeting.findMany({
+    where: {
+      userId,
+      googleEventId: { in: syncableEvents.map((event) => event.id) }
+    },
+    select: {
+      googleEventId: true,
+      title: true,
+      startTime: true,
+      endTime: true,
+      meetingUrl: true,
+      htmlLink: true,
+      deletedAt: true
+    }
+  })
+  const existingByEventId = new Map(
+    existingMeetings.map((meeting) => [meeting.googleEventId, meeting])
+  )
+
+  const validGoogleEventIds = new Set<string>()
+  let syncedCount = 0
+
+  for (const { id, eventFields } of syncableEvents) {
+    const where = { googleEventId_userId: { googleEventId: id, userId } }
+    const existing = existingByEventId.get(id)
 
     if (!existing) {
       await prisma.meeting.upsert({

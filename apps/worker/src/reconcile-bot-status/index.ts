@@ -64,7 +64,11 @@ async function _closeStaleBots(now: Date) {
         }
       ]
     },
-    data: { baasStatus: 'failed', baasStatusCode: 'stale' }
+    data: {
+      baasStatus: 'failed',
+      baasStatusCode: 'stale',
+      baasStatusUpdatedAt: now
+    }
   })
 
   if (closed.count > 0) {
@@ -72,14 +76,11 @@ async function _closeStaleBots(now: Date) {
   }
 }
 
-/**
- * Stamped with raw SQL on purpose: Prisma would also bump updatedAt, which
- * the selection uses to skip meetings whose webhooks are still arriving.
- */
 async function _markChecked(meetingId: string, now: Date) {
-  await prisma.$executeRaw`
-    UPDATE meeting SET "baasCheckedAt" = ${now} WHERE id = ${meetingId}
-  `
+  await prisma.meeting.updateMany({
+    where: { id: meetingId },
+    data: { baasCheckedAt: now }
+  })
 }
 
 async function _completeFromPoll({
@@ -172,7 +173,15 @@ async function reconcileBotStatus() {
         baasBotId: { not: null },
         baasStatus: { in: [...BAAS_LIVE_STATUSES] },
         endTime: { gt: new Date(now.getTime() - BOT_STALE_AFTER_END_MS) },
-        updatedAt: { lt: new Date(now.getTime() - RECONCILE_QUIET_MS) }
+        // No stamp means no known status time: treat it as quiet.
+        OR: [
+          { baasStatusUpdatedAt: null },
+          {
+            baasStatusUpdatedAt: {
+              lt: new Date(now.getTime() - RECONCILE_QUIET_MS)
+            }
+          }
+        ]
       },
       select: { id: true, baasBotId: true },
       orderBy: { baasCheckedAt: { sort: 'asc', nulls: 'first' } },

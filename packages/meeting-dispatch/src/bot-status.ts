@@ -13,8 +13,9 @@ import type {
 /*
  * The only writers of a meeting's bot status after dispatch. Each one is a
  * single conditional UPDATE (compare-and-set), so duplicate, late and
- * out-of-order MeetingBaas events change nothing. None of them writes
- * baasBotId: only dispatch saves it.
+ * out-of-order MeetingBaas events change nothing. Each stamps
+ * baasStatusUpdatedAt with its status. None of them writes baasBotId: only
+ * dispatch saves it.
  */
 
 type ApplyBotStatusChangeParams = {
@@ -91,7 +92,11 @@ async function applyBotStatusChange({
       deletedAt: null,
       AND: [_botGuard(botId), _fromStates(status)]
     },
-    data: { baasStatus: status, baasStatusCode: code }
+    data: {
+      baasStatus: status,
+      baasStatusCode: code,
+      baasStatusUpdatedAt: new Date()
+    }
   })
 
   // Write-once, so later events can't shift transcript offsets.
@@ -131,6 +136,7 @@ async function markBotCompleted({
       data: {
         baasStatus: 'completed',
         baasStatusCode: 'completed',
+        baasStatusUpdatedAt: new Date(),
         processingStatus: 'importing',
         processingAttempts: 0,
         processingError: null,
@@ -173,7 +179,11 @@ async function markBotFailed({
       deletedAt: null,
       AND: [_botGuard(botId), _fromStates('failed')]
     },
-    data: { baasStatus: 'failed', baasStatusCode: code }
+    data: {
+      baasStatus: 'failed',
+      baasStatusCode: code,
+      baasStatusUpdatedAt: new Date()
+    }
   })
 
   return updated.count > 0

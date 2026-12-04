@@ -223,8 +223,8 @@ async function _runCalendarSync(userId: string) {
       existing.deletedAt !== null ||
       _hasCalendarEventChanged(existing, eventFields)
     ) {
-      // Unchanged meetings are not written: a write bumps updatedAt, which
-      // the bot status poll uses to tell quiet meetings apart.
+      // Unchanged meetings are not written, so a sync with no calendar
+      // changes costs no writes.
       await prisma.meeting.update({
         where,
         // Also restores a meeting whose event was deleted and has come back
@@ -277,7 +277,8 @@ async function _runCalendarSync(userId: string) {
         deletedAt: new Date(),
         baasBotId: null,
         baasStatus: null,
-        baasStatusCode: null
+        baasStatusCode: null,
+        baasStatusUpdatedAt: null
       }
     })
 

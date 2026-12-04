@@ -118,6 +118,7 @@ model Meeting {
   baasBotId                       String?
   baasStatus                      BaasBotStatus?
   baasStatusCode                  String?
+  baasStatusUpdatedAt             DateTime?
   baasCheckedAt                   DateTime?
   processingStatus                ProcessingStatus     @default(idle)
   processingAttempts              Int                  @default(0)

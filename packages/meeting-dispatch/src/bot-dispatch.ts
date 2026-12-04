@@ -34,6 +34,7 @@ type LockedMeetingRow = {
   baasBotId: string | null
   baasStatus: BaasBotStatus | null
   baasStatusCode: string | null
+  baasStatusUpdatedAt: Date | null
 }
 
 type ClaimedMeeting = LockedMeetingRow & { leaseExpiresAt: Date }
@@ -131,6 +132,7 @@ async function _lockEligibleMeeting(
       m."baasBotId" AS "baasBotId",
       m."baasStatus" AS "baasStatus",
       m."baasStatusCode" AS "baasStatusCode",
+      m."baasStatusUpdatedAt" AS "baasStatusUpdatedAt",
       u.name AS "userName"
     FROM meeting m
     INNER JOIN "user" u ON u.id = m."userId"
@@ -157,6 +159,7 @@ async function _claim(
       baasBotId: null,
       baasStatus: 'joining',
       baasStatusCode: null,
+      baasStatusUpdatedAt: new Date(),
       processingLeaseExpiresAt: leaseExpiresAt
     }
   })
@@ -211,6 +214,7 @@ async function _createBotForClaim(
         data: {
           baasStatus: 'failed',
           baasStatusCode: `create_bot_${createResult.statusCode}`,
+          baasStatusUpdatedAt: new Date(),
           processingLeaseExpiresAt: null
         }
       })
@@ -221,6 +225,7 @@ async function _createBotForClaim(
           baasBotId: claim.baasBotId,
           baasStatus: claim.baasStatus,
           baasStatusCode: claim.baasStatusCode,
+          baasStatusUpdatedAt: claim.baasStatusUpdatedAt,
           processingLeaseExpiresAt: null
         }
       })

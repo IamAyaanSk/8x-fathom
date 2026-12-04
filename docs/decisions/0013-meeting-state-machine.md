@@ -9,7 +9,7 @@ A meeting's bot status (`baasStatus`) and processing status (`processingStatus`)
 
 ## Decision
 
-Both enums keep their six values. New columns: `baasStatusCode`, `baasCheckedAt`, `processingAttempts`, `processingError`.
+Both enums keep their six values. New columns: `baasStatusCode`, `baasStatusUpdatedAt`, `baasCheckedAt`, `processingAttempts`, `processingError`.
 
 **Rules**
 
@@ -34,6 +34,8 @@ Both enums keep their six values. New columns: `baasStatusCode`, `baasCheckedAt`
 | none / joining / in_waiting_room / failed, unrecorded | soft deleted                           | Calendar event removed ([0011](0011-meeting-soft-delete.md))                       |
 
 **Code map.** `BAAS_STATUS_CODE_MAP` maps every detailed and simplified MeetingBaas code onto the six statuses (`in_call_not_recording` → `in_waiting_room`). Webhooks only apply live codes from `bot.status_change`; completion and failure come from `bot.completed` and `bot.failed`. Unknown codes are logged and ignored. `recordingStartedAt` is write-once, set only from `in_call_recording`.
+
+**Status time.** Every write of `baasStatus` also sets `baasStatusUpdatedAt`, and clears it when the status is cleared. The poll skips bots whose status changed in the last 10 min (their webhooks are still arriving) using this column, never `updatedAt`, which any write to the meeting bumps.
 
 **Processing status**
 

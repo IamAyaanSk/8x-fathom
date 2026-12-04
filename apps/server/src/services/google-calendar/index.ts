@@ -22,6 +22,28 @@ import {
 } from '#src/services/google-calendar/validations'
 import { extractMeetingUrlFromGoogleEvent } from '#src/services/meeting/index'
 
+/** Meeting fields owned by calendar sync. */
+type CalendarEventFields = {
+  title: string
+  startTime: Date
+  endTime: Date
+  meetingUrl: string
+  htmlLink: string | null
+}
+
+function _hasCalendarEventChanged(
+  current: CalendarEventFields,
+  next: CalendarEventFields
+): boolean {
+  return (
+    current.title !== next.title ||
+    current.startTime.getTime() !== next.startTime.getTime() ||
+    current.endTime.getTime() !== next.endTime.getTime() ||
+    current.meetingUrl !== next.meetingUrl ||
+    current.htmlLink !== next.htmlLink
+  )
+}
+
 /** Bots still trying to get in: told to leave when their event is removed. */
 const _BOT_STATUSES_TO_LEAVE = new Set<BaasBotStatus | null>([
   'joining',
@@ -153,29 +175,45 @@ async function _runCalendarSync(userId: string) {
     if (!meetingUrl) continue
 
     const { id, summary, start, end, htmlLink } = validatedEvent.data
+    const where = { googleEventId_userId: { googleEventId: id, userId } }
+    const eventFields: CalendarEventFields = {
+      title: summary?.trim() || 'Untitled event',
+      startTime: start.dateTime,
+      endTime: end.dateTime,
+      meetingUrl,
+      htmlLink: htmlLink ?? null
+    }
 
-    await prisma.meeting.upsert({
-      where: { googleEventId_userId: { googleEventId: id, userId } },
-      create: {
-        userId,
-        googleEventId: id,
-        title: summary?.trim() || 'Untitled event',
-        startTime: start.dateTime,
-        endTime: end.dateTime,
-        meetingUrl,
-        htmlLink: htmlLink ?? null
-      },
-      update: {
-        googleEventId: id,
-        title: summary?.trim() || 'Untitled event',
-        startTime: start.dateTime,
-        endTime: end.dateTime,
-        meetingUrl,
-        htmlLink: htmlLink ?? null,
-        // Restores a meeting whose event was deleted and has come back
-        deletedAt: null
+    const existing = await prisma.meeting.findUnique({
+      where,
+      select: {
+        title: true,
+        startTime: true,
+        endTime: true,
+        meetingUrl: true,
+        htmlLink: true,
+        deletedAt: true
       }
     })
+
+    if (!existing) {
+      await prisma.meeting.upsert({
+        where,
+        create: { userId, googleEventId: id, ...eventFields },
+        update: { ...eventFields, deletedAt: null }
+      })
+    } else if (
+      existing.deletedAt !== null ||
+      _hasCalendarEventChanged(existing, eventFields)
+    ) {
+      // Unchanged meetings are not written: a write bumps updatedAt, which
+      // the bot status poll uses to tell quiet meetings apart.
+      await prisma.meeting.update({
+        where,
+        // Also restores a meeting whose event was deleted and has come back
+        data: { ...eventFields, deletedAt: null }
+      })
+    }
 
     validGoogleEventIds.add(id)
     syncedCount++

@@ -2,8 +2,10 @@ import { prisma, type Prisma } from '@repo/db'
 import {
   applyBotStatusChange,
   createMeetingBaasClient,
+  getBotArtifacts,
   markBotCompleted,
-  markBotFailed
+  markBotFailed,
+  type MeetingBaasClient
 } from '@repo/meeting-dispatch'
 import { parseValidDate } from '@repo/shared-utils/date'
 import { isBaasLiveStatus, mapBaasStatusCode } from '@repo/shared-utils/meeting'
@@ -16,8 +18,6 @@ import {
   RECONCILE_FAILURE_SETTLE_MS,
   RECONCILE_QUIET_MS
 } from '#src/reconcile-bot-status/constants'
-
-type MeetingBaasClient = ReturnType<typeof createMeetingBaasClient>
 
 type ReconcileMeetingParams = {
   client: MeetingBaasClient
@@ -87,39 +87,19 @@ async function _completeFromPoll({
   meetingId,
   botId
 }: ReconcileMeetingParams): Promise<boolean> {
-  const details = await client.getBotDetails({ bot_id: botId })
-  if (!details.success) {
+  const result = await getBotArtifacts(client, botId)
+  if (!result.success) {
     console.error(
-      `Failed to get bot details for ${meetingId}: ${details.message || details.error}`
+      `Failed to get bot details for ${meetingId}: ${result.message}`
     )
     return false
   }
 
-  const {
-    video,
-    transcription,
-    raw_transcription,
-    audio,
-    chat_messages,
-    participants
-  } = details.data
-
   return markBotCompleted({
     meetingId,
     botId,
-    artifacts: {
-      video,
-      transcription,
-      rawTranscription: raw_transcription,
-      audio,
-      chatMessages: chat_messages
-    },
-    participants: participants.map((participant) => ({
-      name: participant.name,
-      id: participant.id,
-      display_name: participant.display_name,
-      profile_picture: participant.profile_picture
-    }))
+    artifacts: result.data.artifacts,
+    participants: result.data.participants
   })
 }
 

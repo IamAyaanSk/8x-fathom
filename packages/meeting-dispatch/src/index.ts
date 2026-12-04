@@ -11,5 +11,11 @@ export {
   markBotCompleted,
   markBotFailed
 } from './bot-status.js'
-export { createMeetingBaasClient } from './meeting-baas-client.js'
+export {
+  createMeetingBaasClient,
+  getBotArtifacts,
+  type BotArtifacts,
+  type GetBotArtifactsResult,
+  type MeetingBaasClient
+} from './meeting-baas-client.js'
 export { MEETING_BAAS_WEBHOOK_PATH } from './constants.js'

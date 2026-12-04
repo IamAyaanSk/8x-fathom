@@ -59,6 +59,56 @@ export const BAAS_WEBHOOK_STATUS_TO_PROCESS_MAP: Record<
   transcribing: 'transcribing'
 } as const
 
+/** Statuses of a bot that is still running, in forward order. */
+export const BAAS_LIVE_STATUSES = [
+  'joining',
+  'in_waiting_room',
+  'in_call_recording',
+  'transcribing'
+] as const
+
+export type BaasLiveStatus = (typeof BAAS_LIVE_STATUSES)[number]
+
+/**
+ * Every MeetingBaas bot status code (detailed and simplified) mapped onto our
+ * bot status. Codes not listed here are unknown and must be ignored.
+ * `completed` and the failure codes are only trusted from the status poll:
+ * webhooks complete or fail a bot through `bot.completed` / `bot.failed`,
+ * because a failure-looking `bot.status_change` may be followed by `retrying`.
+ */
+export const BAAS_STATUS_CODE_MAP: Record<string, BaasStatusToProcess> = {
+  queued: 'joining',
+  pickup_delayed: 'joining',
+  awaiting_reconciliation: 'joining',
+  joining_call: 'joining',
+  joining: 'joining',
+  retrying: 'joining',
+  in_waiting_room: 'in_waiting_room',
+  in_waiting_for_host: 'in_waiting_room',
+  in_call_not_recording: 'in_waiting_room',
+  in_call_recording: 'in_call_recording',
+  recording_paused: 'in_call_recording',
+  recording_resumed: 'in_call_recording',
+  call_ended: 'transcribing',
+  recording_succeeded: 'transcribing',
+  api_request_stop: 'transcribing',
+  transcribing: 'transcribing',
+  completed: 'completed',
+  failed: 'failed',
+  bot_rejected: 'failed',
+  bot_removed: 'failed',
+  bot_removed_too_early: 'failed',
+  waiting_room_timeout: 'failed',
+  invalid_meeting_url: 'failed',
+  meeting_error: 'failed',
+  recording_failed: 'failed',
+  transcription_failed: 'failed',
+  MEET_LOGIN_UNAVAILABLE: 'failed',
+  MEET_LOGIN_REQUIRED: 'failed',
+  MEET_LOGIN_FAILED_SAML_REJECTED: 'failed',
+  MEET_LOGIN_FAILED_TIMEOUT: 'failed'
+}
+
 export const MEETING_PROCESSING_STATUS = [
   'idle',
   'importing',

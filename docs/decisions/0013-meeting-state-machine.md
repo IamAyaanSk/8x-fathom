@@ -15,7 +15,7 @@ Both enums keep their six values. New columns: `baasStatusCode`, `baasStatusUpda
 
 1. One writer per transition. Each is a single conditional `UPDATE … WHERE <allowed from-states>` (compare-and-set), so duplicates and out-of-order events change 0 rows.
 2. The bot only moves forward: `joining → in_waiting_room → in_call_recording → transcribing` (skips allowed). `completed` and `failed` are final; only a user Retry leaves `failed`.
-3. A MeetingBaas event only touches its own bot's meeting: the stored `baasBotId` equals the sender, or is null (the dispatch pre-save window of [0010](0010-bot-dispatch-lease.md)). Only dispatch writes `baasBotId`.
+3. A MeetingBaas event only touches its own bot's meeting: the stored `baasBotId` equals the sender, or is null (the dispatch pre-save window of [0010](0010-bot-dispatch-lease.md)). Only dispatch sets `baasBotId` (soft delete clears it).
 4. Every non-final state has an exit: MeetingBaas timeouts, then the webhook, then the poll, then the stale sweep; processing has an attempt limit.
 5. Retries are bounded with backoff, and every failure stores a reason.
 

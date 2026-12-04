@@ -171,8 +171,11 @@ async function _createBotForClaim(
   claim: ClaimedMeeting,
   keys: DispatchApiKeys
 ): Promise<DispatchResult> {
+  // A soft deleted meeting is no longer ours: its claim must not be undone,
+  // failed or saved onto (ADR 0011).
   const ownClaim = {
     id: claim.id,
+    deletedAt: null,
     baasBotId: null,
     processingLeaseExpiresAt: claim.leaseExpiresAt
   }
@@ -235,7 +238,6 @@ async function _createBotForClaim(
   // that already failed or completed is not saved.
   const saved = await prisma.meeting.updateMany({
     where: {
-      deletedAt: null,
       baasStatus: { notIn: ['failed', 'completed'] },
       ...ownClaim
     },
@@ -244,7 +246,12 @@ async function _createBotForClaim(
 
   if (saved.count === 0) {
     // Meeting was (soft) deleted, the lease expired and was re-claimed, or
-    // the bot already finished.
+    // the bot already finished. In the last case release the lease, so the
+    // user can retry right away.
+    await prisma.meeting.updateMany({
+      where: ownClaim,
+      data: { processingLeaseExpiresAt: null }
+    })
     await client.leaveBot({ bot_id: botId })
     throw new DispatchError(409, 'Meeting changed during dispatch', claim.id)
   }

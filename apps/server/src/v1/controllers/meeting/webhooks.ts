@@ -1,31 +1,20 @@
-import { prisma } from '@repo/db'
-import { parseSafeDate } from '@repo/shared-utils/date'
 import {
-  getBaasStatusRank,
-  isParticipantBot,
-  mapWebhookStatusToProcessStatus
-} from '@repo/shared-utils/meeting'
+  applyBotStatusChange,
+  findMeetingForBot,
+  markBotCompleted,
+  markBotFailed
+} from '@repo/meeting-dispatch'
+import { parseValidDate } from '@repo/shared-utils/date'
+import { isBaasLiveStatus, mapBaasStatusCode } from '@repo/shared-utils/meeting'
 import {
   meetingBaasWebhookEventSchema,
-  meetingBaasWebhookHeadersSchema,
-  type MeetingBaasWebhookEvent
+  meetingBaasWebhookHeadersSchema
 } from '@repo/shared-validations/meeting'
 import type { NextFunction, Request, Response } from 'express'
 import { Webhook } from 'svix'
 
 import { env } from '#src/env'
 import { HttpError } from '#src/v1/errors/http-error'
-
-function _getBaasRecordingStartedAtFromWebhook(event: MeetingBaasWebhookEvent) {
-  if (
-    event.event === 'bot.status_change' &&
-    event.data.status.code === 'in_call_recording'
-  ) {
-    return parseSafeDate(event.data.status.start_time)
-  }
-
-  return undefined
-}
 
 const postMeetingBaasWebhookController = async (
   req: Request,
@@ -66,71 +55,35 @@ const postMeetingBaasWebhookController = async (
     }
 
     const event = parsed.data
-    const { bot_id: botId } = event.data
-    const meetingId = event.extra?.meetingId
+    const botId = event.data.bot_id
 
-    const meeting = await prisma.meeting.findFirst({
-      where: {
-        deletedAt: null,
-        ...(meetingId
-          ? { OR: [{ baasBotId: botId }, { id: meetingId }] }
-          : { baasBotId: botId })
-      },
-      select: {
-        id: true,
-        baasBotId: true,
-        baasStatus: true,
-        recordingStartedAt: true,
-        processingStatus: true,
-        baasSignedArtifactUrls: true
-      }
-    })
-
+    const meeting = await findMeetingForBot(botId, event.extra?.meetingId)
     if (!meeting) {
       res.status(200).json({ success: true, message: 'Ignored' })
       return
     }
 
     if (event.event === 'bot.status_change') {
-      // ok update bot status
-      const webhookBotStatus = mapWebhookStatusToProcessStatus(
-        event.data.status.code
-      )
+      const { code, start_time, created_at } = event.data.status
+      const status = mapBaasStatusCode(code)
 
-      if (!webhookBotStatus) {
-        // Ignore no need to process these status
-        res.status(200).json({ success: true, message: 'OK' })
+      if (!status) {
+        console.warn(`Unknown MeetingBaas status code "${code}" for ${botId}`)
+      }
+
+      // Completion and failure only come from bot.completed / bot.failed: a
+      // failure-looking status_change may still be followed by retrying.
+      if (!status || !isBaasLiveStatus(status)) {
+        res.status(200).json({ success: true, message: 'Ignored' })
         return
       }
 
-      if (!meeting.baasStatus) {
-        await prisma.meeting.update({
-          where: { id: meeting.id },
-          data: {
-            baasStatus: webhookBotStatus,
-            recordingStartedAt: _getBaasRecordingStartedAtFromWebhook(event)
-          }
-        })
-
-        res.status(200).json({ success: true, message: 'OK' })
-        return
-      }
-
-      if (
-        getBaasStatusRank(webhookBotStatus) <
-        getBaasStatusRank(meeting.baasStatus)
-      ) {
-        // Ignore older status update
-        res.status(200).json({ success: true, message: 'OK' })
-        return
-      }
-
-      await prisma.meeting.update({
-        where: { id: meeting.id },
-        data: {
-          baasStatus: webhookBotStatus,
-          recordingStartedAt: _getBaasRecordingStartedAtFromWebhook(event)
-        }
+      await applyBotStatusChange({
+        meetingId: meeting.id,
+        botId,
+        code,
+        recordingStartedAt:
+          parseValidDate(start_time) ?? parseValidDate(created_at) ?? new Date()
       })
 
       res.status(200).json({ success: true, message: 'OK' })
@@ -138,59 +91,28 @@ const postMeetingBaasWebhookController = async (
     }
 
     if (event.event === 'bot.completed') {
-      if (meeting.baasStatus === 'failed') {
-        res.status(200).json({ success: true, message: 'Ignored' })
-        return
-      }
-
-      if (meeting.processingStatus !== 'idle') {
-        res.status(200).json({ success: true, message: 'Ignored' })
-        return
-      }
-
-      const participants =
-        event.data.participants?.filter(
-          (participant) => !isParticipantBot(participant.name)
-        ) ?? []
-
-      await prisma.meeting.update({
-        where: { id: meeting.id },
-        data: {
-          baasStatus: 'completed',
-          processingStatus: 'importing',
-          baasSignedArtifactUrls: {
-            video: event.data.video,
-            transcription: event.data.transcription,
-            rawTranscription: event.data.raw_transcription,
-            audio: event.data.audio,
-            chatMessages: event.data.chat_messages
-          },
-
-          participants: {
-            create: participants.map((p) => ({
-              name: p.name,
-              baasUserId: p.id,
-              displayName: p.display_name,
-              profilePicture: p.profile_picture
-            }))
-          }
-        }
-      })
-      res.status(200).json({ success: true, message: 'OK' })
-      return
-    }
-
-    if (event.event === 'bot.failed') {
-      await prisma.meeting.update({
-        where: { id: meeting.id },
-        data: {
-          baasStatus: 'failed'
-        }
+      await markBotCompleted({
+        meetingId: meeting.id,
+        botId,
+        artifacts: {
+          video: event.data.video,
+          transcription: event.data.transcription,
+          rawTranscription: event.data.raw_transcription,
+          audio: event.data.audio,
+          chatMessages: event.data.chat_messages
+        },
+        participants: event.data.participants ?? []
       })
 
       res.status(200).json({ success: true, message: 'OK' })
       return
     }
+
+    await markBotFailed({
+      meetingId: meeting.id,
+      botId,
+      code: event.data.error_code ?? 'failed'
+    })
 
     res.status(200).json({ success: true, message: 'OK' })
   } catch (error) {

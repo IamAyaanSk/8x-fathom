@@ -4,7 +4,9 @@ import {
   BAAS_LIVE_STATUSES,
   BAAS_STATUS_CODE_MAP,
   type BaasLiveStatus,
+  type BaasStatusCode,
   type BaasStatusToProcess,
+  type MeetingFailureReason,
   type MeetingProcessingStatus,
   type UIMeetStatus
 } from '@repo/shared-validations/meeting'
@@ -12,11 +14,13 @@ import { DateTime } from 'luxon'
 
 import { MEETING_CAPTURE_LEAD_MS } from './constants.js'
 
+function _isBaasStatusCode(code: string): code is BaasStatusCode {
+  return Object.hasOwn(BAAS_STATUS_CODE_MAP, code)
+}
+
 /** Our bot status for a MeetingBaas status code, or undefined if unknown. */
 function mapBaasStatusCode(code: string): BaasStatusToProcess | undefined {
-  return Object.hasOwn(BAAS_STATUS_CODE_MAP, code)
-    ? BAAS_STATUS_CODE_MAP[code]
-    : undefined
+  return _isBaasStatusCode(code) ? BAAS_STATUS_CODE_MAP[code] : undefined
 }
 
 function isBaasLiveStatus(
@@ -66,40 +70,86 @@ function canSoftDeleteMeeting({
 type GetMeetingUiStatusArgs = {
   baasStatus: BaasStatusToProcess | null
   processingStatus: MeetingProcessingStatus
+  recordingStartedAt: Date | null
 }
 
 function getMeetingUiStatus({
   baasStatus,
-  processingStatus
+  processingStatus,
+  recordingStartedAt
 }: GetMeetingUiStatusArgs): UIMeetStatus {
   if (processingStatus === 'ready') return 'ready'
 
   if (processingStatus === 'failed') return 'failed_processing'
 
-  if (!baasStatus && processingStatus === 'idle') return 'starting_soon'
+  if (processingStatus !== 'idle') return 'call_ended_processing'
 
-  if (baasStatus === 'failed') return 'failed_to_join'
-
-  if (baasStatus === 'in_call_recording') return 'in_call_recording'
-
-  if (baasStatus === 'transcribing') return 'transcribing'
-
-  if (baasStatus === 'in_waiting_room') return 'in_waiting_room'
-
-  const callProcessingStates: MeetingProcessingStatus[] = [
-    'importing',
-    'pending',
-    'processing'
-  ]
-
-  if (
-    baasStatus === 'completed' &&
-    callProcessingStates.includes(processingStatus)
-  ) {
-    return 'call_ended_processing'
+  switch (baasStatus) {
+    case null:
+      return 'starting_soon'
+    case 'joining':
+      return 'joining'
+    case 'in_waiting_room':
+      return 'in_waiting_room'
+    case 'in_call_recording':
+      return 'in_call_recording'
+    case 'transcribing':
+      return 'transcribing'
+    // Unreachable: completion moves processing to `importing` in one write.
+    case 'completed':
+      return 'call_ended_processing'
+    case 'failed':
+      return recordingStartedAt ? 'failed_during_call' : 'failed_to_join'
   }
+}
 
-  return 'joining'
+/** MeetingBaas codes that fail a bot. */
+type _BaasFailureCode = {
+  [Code in BaasStatusCode]: (typeof BAAS_STATUS_CODE_MAP)[Code] extends 'failed'
+    ? Code
+    : never
+}[BaasStatusCode]
+
+/**
+ * Failure codes this app writes itself: `stale` from the bot reconciler,
+ * `create_bot_<http status>` from dispatch.
+ */
+type _OwnFailureCode = 'stale' | `create_bot_${number}`
+
+// Keys are checked against the known failure codes; lookups take any string.
+const _FAILURE_REASON_BY_STATUS_CODE: ReadonlyMap<
+  string,
+  MeetingFailureReason
+> = new Map<_BaasFailureCode | _OwnFailureCode, MeetingFailureReason>([
+  ['bot_rejected', 'not_admitted'],
+  ['waiting_room_timeout', 'not_admitted'],
+  ['bot_removed', 'removed'],
+  ['bot_removed_too_early', 'removed'],
+  ['invalid_meeting_url', 'invalid_link'],
+  ['create_bot_400', 'invalid_link'],
+  ['create_bot_422', 'invalid_link'],
+  ['MEET_LOGIN_UNAVAILABLE', 'sign_in_required'],
+  ['MEET_LOGIN_REQUIRED', 'sign_in_required'],
+  ['MEET_LOGIN_FAILED_SAML_REJECTED', 'sign_in_required'],
+  ['MEET_LOGIN_FAILED_TIMEOUT', 'sign_in_required'],
+  ['stale', 'timed_out']
+])
+
+type GetMeetingFailureReasonArgs = {
+  baasStatus: BaasStatusToProcess | null
+  baasStatusCode: string | null
+}
+
+/**
+ * A user-facing reason for a failed bot, or null when there is none to tell.
+ * The raw status code is never sent to the client.
+ */
+function getMeetingFailureReason({
+  baasStatus,
+  baasStatusCode
+}: GetMeetingFailureReasonArgs): MeetingFailureReason | null {
+  if (baasStatus !== 'failed' || !baasStatusCode) return null
+  return _FAILURE_REASON_BY_STATUS_CODE.get(baasStatusCode) ?? null
 }
 
 const _ACTIVE_BOT_UI_STATUSES = new Set<UIMeetStatus>([
@@ -114,6 +164,16 @@ function isActiveMeetingBotUiPhase(status: UIMeetStatus): boolean {
   return _ACTIVE_BOT_UI_STATUSES.has(status)
 }
 
+const _FAILED_UI_STATUSES = new Set<UIMeetStatus>([
+  'failed_to_join',
+  'failed_during_call',
+  'failed_processing'
+])
+
+function isFailedMeetingUiPhase(status: UIMeetStatus): boolean {
+  return _FAILED_UI_STATUSES.has(status)
+}
+
 const _MEETING_BOT_UI_LABELS: Record<UIMeetStatus, string> = {
   starting_soon: 'Starting soon',
   joining: 'Joining…',
@@ -123,11 +183,30 @@ const _MEETING_BOT_UI_LABELS: Record<UIMeetStatus, string> = {
   call_ended_processing: 'Call ended, processing…',
   ready: 'Ready',
   failed_to_join: 'Failed to join',
+  failed_during_call: 'Recording stopped',
   failed_processing: 'Failed processing'
 }
 
-function getMeetingBotUiLabel(status: UIMeetStatus): string {
-  return _MEETING_BOT_UI_LABELS[status]
+const _MEETING_FAILURE_REASON_LABELS: Record<MeetingFailureReason, string> = {
+  not_admitted: 'Not admitted to the call',
+  removed: 'Removed from the call',
+  invalid_link: 'Invalid meeting link',
+  sign_in_required: 'Meeting requires sign-in',
+  timed_out: 'Bot stopped responding'
+}
+
+type GetMeetingBotUiLabelArgs = {
+  uiPhase: UIMeetStatus
+  failureReason: MeetingFailureReason | null
+}
+
+function getMeetingBotUiLabel({
+  uiPhase,
+  failureReason
+}: GetMeetingBotUiLabelArgs): string {
+  const label = _MEETING_BOT_UI_LABELS[uiPhase]
+  if (!failureReason) return label
+  return `${label} · ${_MEETING_FAILURE_REASON_LABELS[failureReason]}`
 }
 
 function _parseStartMs(startTimeIso: string): number | null {
@@ -277,11 +356,13 @@ export {
   getMeetingChatMessagesData,
   getMeetingTranscriptData,
   getMeetingUiStatus,
+  getMeetingFailureReason,
   formatMeetingBaasTranscriptForAgent,
   isParticipantBot,
   isInBotJoiningSoonWindow,
   isMeetingEnded,
   isManualCaptureAllowed,
   isActiveMeetingBotUiPhase,
+  isFailedMeetingUiPhase,
   getMeetingBotUiLabel
 }

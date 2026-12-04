@@ -1,5 +1,6 @@
 import { usePostMeetingSummaryGenerateMutation } from '@repo/api-client/v1/meetings/hooks'
 import type { MeetingDetail } from '@repo/api-client/v1/meetings/index'
+import { isFailedMeetingUiPhase } from '@repo/shared-utils/meeting'
 import { Button } from '@repo/ui-web/components/button'
 import { Tooltip } from '@repo/ui-web/components/tooltip'
 import { Check, Copy, Loader2, Sparkles } from 'lucide-react'
@@ -12,9 +13,7 @@ import {
 
 type MeetingSummaryPanelProps = {
   meeting: Pick<MeetingDetail, 'summary'> &
-    Partial<
-      Pick<MeetingDetail, 'id' | 'uiPhase' | 'baasStatus' | 'processingStatus'>
-    >
+    Partial<Pick<MeetingDetail, 'id' | 'uiPhase'>>
   canRecreateSummary: boolean
   recreateDisabledReason?: string
   readOnly?: boolean
@@ -206,10 +205,7 @@ function MeetingSummaryPanel({
   const meetingId = meeting.id
   const summary = meeting.summary
   const isFailed =
-    meeting.uiPhase === 'failed_to_join' ||
-    meeting.uiPhase === 'failed_processing' ||
-    meeting.baasStatus === 'failed' ||
-    meeting.processingStatus === 'failed'
+    meeting.uiPhase !== undefined && isFailedMeetingUiPhase(meeting.uiPhase)
   const [copied, setCopied] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [generateError, setGenerateError] = useState<string | null>(null)

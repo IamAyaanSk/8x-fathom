@@ -8,7 +8,10 @@ import {
 import { type Prisma, prisma } from '@repo/db'
 import { dispatchBotForMeeting, DispatchError } from '@repo/meeting-dispatch'
 import { calendarDurationSec } from '@repo/shared-utils/date'
-import { getMeetingUiStatus } from '@repo/shared-utils/meeting'
+import {
+  getMeetingFailureReason,
+  getMeetingUiStatus
+} from '@repo/shared-utils/meeting'
 import type { MeetingListItem } from '@repo/shared-validations/meeting'
 import type { NextFunction, Request, Response } from 'express'
 
@@ -26,8 +29,8 @@ const _meetingListSelect = {
   endTime: true,
   meetingUrl: true,
   htmlLink: true,
-  baasBotId: true,
   baasStatus: true,
+  baasStatusCode: true,
   recordingStartedAt: true,
   processingStatus: true
 } as const
@@ -46,16 +49,9 @@ function _toMeetingListItem(
     startTime: row.startTime.toISOString(),
     endTime: row.endTime.toISOString(),
     meetingUrl: row.meetingUrl,
-
-    // TODO: Remove this from FE
-    baasBotId: row.baasBotId,
-    baasStatus: row.baasStatus,
     htmlLink: row.htmlLink,
-
-    uiPhase: getMeetingUiStatus({
-      baasStatus: row.baasStatus,
-      processingStatus: row.processingStatus
-    }),
+    uiPhase: getMeetingUiStatus(row),
+    failureReason: getMeetingFailureReason(row),
     recordingDurationSec: recordingDurationSec ?? null
   }
 }
@@ -244,11 +240,11 @@ const postMeetingCaptureController = async (
       message: 'Bot dispatched successfully',
       data: {
         meetingId: dispatched.meetingId,
-        baasBotId: dispatched.baasBotId,
-        baasStatus: dispatched.baasStatus,
+        // Dispatch only sends a bot to a meeting that was never recorded.
         uiPhase: getMeetingUiStatus({
           baasStatus: dispatched.baasStatus,
-          processingStatus: 'idle'
+          processingStatus: 'idle',
+          recordingStartedAt: null
         })
       }
     })

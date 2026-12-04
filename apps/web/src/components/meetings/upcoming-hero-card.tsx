@@ -7,14 +7,12 @@ import { Link } from '@tanstack/react-router'
 import { CircleDot, Clock, ExternalLink, Loader2, Radio } from 'lucide-react'
 
 import { useIsDemoUser } from '#hooks/use-is-demo'
-import {
-  formatMeetingStartingIn,
-  formatMeetingTimeRange
-} from '#lib/format-meeting-time'
+import { formatMeetingTimeRange } from '#lib/format-meeting-time'
 import {
   formatMeetingDurationLabel,
   getMeetingDayGroupLabel
 } from '#lib/meeting-day-groups'
+import { formatMeetingStartingIn } from '#lib/meeting-status'
 import { getUpcomingMeetingCaptureUi } from '#lib/upcoming-meeting-capture'
 
 type UpcomingHeroCardProps = {
@@ -40,13 +38,7 @@ function UpcomingHeroCard({ meeting, nowMs }: UpcomingHeroCardProps) {
     meeting.endTime
   )
   const dayLabel = getMeetingDayGroupLabel(meeting.startTime, nowMs)
-  const startingIn = formatMeetingStartingIn(
-    meeting.startTime,
-    meeting.endTime,
-    nowMs,
-    meeting.uiPhase,
-    meeting.baasStatus
-  )
+  const startingIn = formatMeetingStartingIn(meeting, nowMs)
   const isLiveCall = meeting.uiPhase === 'in_call_recording'
   const failedJoin = meeting.uiPhase === 'failed_to_join'
   const canCapture = capture.canCapture && !isDemo

@@ -11,6 +11,8 @@ const CAPTURE_JOINING_HINT =
   'It may take up to 5 minutes for the bot to join the meeting.'
 const CAPTURE_STARTED_LABEL = 'Capture started'
 const RETRY_HINT = 'Send a new bot to this call.'
+const RECORDING_STOPPED_HINT =
+  'The bot stopped during this call, so it cannot be recorded again.'
 
 type UpcomingMeetingCaptureUi = {
   canCapture: boolean
@@ -28,15 +30,13 @@ function getUpcomingMeetingCaptureUi({
   isCapturing: boolean
 }): UpcomingMeetingCaptureUi {
   const failedJoin = meeting.uiPhase === 'failed_to_join'
-  const hasBot = meeting.baasBotId != null
-  const isJoining =
-    meeting.uiPhase === 'joining' || meeting.baasStatus === 'joining'
+  const hasBot = meeting.uiPhase !== 'starting_soon'
+  const isJoining = meeting.uiPhase === 'joining'
   const botJoiningSoon = isInBotJoiningSoonWindow(meeting.startTime, nowMs)
   const manualCaptureAllowed = isManualCaptureAllowed(meeting.startTime, nowMs)
   const hasEnded = isMeetingEnded(meeting.endTime, nowMs)
   const canCapture =
     (failedJoin || !hasBot) &&
-    meeting.uiPhase !== 'failed_processing' &&
     (failedJoin || manualCaptureAllowed) &&
     !hasEnded &&
     !isCapturing
@@ -46,6 +46,14 @@ function getUpcomingMeetingCaptureUi({
       canCapture,
       tooltip: RETRY_HINT,
       ariaLabel: RETRY_HINT
+    }
+  }
+
+  if (meeting.uiPhase === 'failed_during_call') {
+    return {
+      canCapture: false,
+      tooltip: RECORDING_STOPPED_HINT,
+      ariaLabel: RECORDING_STOPPED_HINT
     }
   }
 

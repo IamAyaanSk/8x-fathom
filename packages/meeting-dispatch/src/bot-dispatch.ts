@@ -7,6 +7,9 @@ import { DISPATCH_BATCH_SIZE, DISPATCH_LEASE_MS } from './constants.js'
 import { DispatchError } from './errors.js'
 import { createMeetingBaasClient } from './meeting-baas-client.js'
 
+/** createBot statuses that mean the meeting itself can't be joined. */
+const _INVALID_MEETING_STATUS_CODES = new Set([400, 422])
+
 type DispatchApiKeys = {
   meetingBaasApiKey: string
   transcriptionApiKey: string
@@ -30,6 +33,7 @@ type LockedMeetingRow = {
   startTime: Date
   baasBotId: string | null
   baasStatus: BaasBotStatus | null
+  baasStatusCode: string | null
 }
 
 type ClaimedMeeting = LockedMeetingRow & { leaseExpiresAt: Date }
@@ -43,12 +47,30 @@ type DispatchDueMeetingsParams = {
   excludedUserEmail?: string
 } & DispatchApiKeys
 
+/** A specific meeting (manual capture), or the next due one (worker sweep). */
+type LockTarget =
+  | { kind: 'meeting'; meetingId: string; userId: string }
+  | {
+      kind: 'next-due'
+      dueBy: Date
+      attemptedIds: string[]
+      excludedUserEmail?: string
+    }
+
 /**
  * The single rule for "this meeting may get a new bot". A claim sets
  * baasStatus = 'joining' with no bot id yet; if its lease expires before the
  * bot id is saved (dispatcher crashed), the meeting becomes eligible again.
+ * A failed join is only retried by the user (manual capture): the worker
+ * never sends another bot, since rejected bots are billed and keep asking
+ * the host to admit them.
  */
-function _eligibleForNewBotSql() {
+function _eligibleForNewBotSql(target: LockTarget) {
+  const retryFailedSql =
+    target.kind === 'meeting'
+      ? Prisma.sql`OR m."baasStatus" = 'failed'::"BaasBotStatus"`
+      : Prisma.empty
+
   return Prisma.sql`
     AND m."deletedAt" IS NULL
     AND m."recordingStartedAt" IS NULL
@@ -59,8 +81,8 @@ function _eligibleForNewBotSql() {
     )
     AND (
       m."baasStatus" IS NULL
-      OR m."baasStatus" = 'failed'::"BaasBotStatus"
       OR (m."baasStatus" = 'joining'::"BaasBotStatus" AND m."baasBotId" IS NULL)
+      ${retryFailedSql}
     )
   `
 }
@@ -75,16 +97,6 @@ function _assertCaptureWindow(meeting: LockedMeetingRow, nowMs: number) {
     )
   }
 }
-
-/** A specific meeting (manual capture), or the next due one (worker sweep). */
-type LockTarget =
-  | { kind: 'meeting'; meetingId: string; userId: string }
-  | {
-      kind: 'next-due'
-      dueBy: Date
-      attemptedIds: string[]
-      excludedUserEmail?: string
-    }
 
 function _lockTargetSql(target: LockTarget) {
   if (target.kind === 'meeting') {
@@ -118,11 +130,12 @@ async function _lockEligibleMeeting(
       m."startTime" AS "startTime",
       m."baasBotId" AS "baasBotId",
       m."baasStatus" AS "baasStatus",
+      m."baasStatusCode" AS "baasStatusCode",
       u.name AS "userName"
     FROM meeting m
     INNER JOIN "user" u ON u.id = m."userId"
     WHERE m."endTime" > ${now}
-      ${_eligibleForNewBotSql()}
+      ${_eligibleForNewBotSql(target)}
       ${_lockTargetSql(target)}
     ORDER BY m."startTime" ASC
     LIMIT 1
@@ -143,6 +156,7 @@ async function _claim(
     data: {
       baasBotId: null,
       baasStatus: 'joining',
+      baasStatusCode: null,
       processingLeaseExpiresAt: leaseExpiresAt
     }
   })
@@ -186,14 +200,28 @@ async function _createBotForClaim(
   })
 
   if (!createResult.success) {
-    await prisma.meeting.updateMany({
-      where: ownClaim,
-      data: {
-        baasBotId: claim.baasBotId,
-        baasStatus: claim.baasStatus,
-        processingLeaseExpiresAt: null
-      }
-    })
+    // 400/422 means the meeting itself is invalid (e.g. a bad link): retrying
+    // every tick would fail the same way. Anything else may pass next time.
+    if (_INVALID_MEETING_STATUS_CODES.has(createResult.statusCode)) {
+      await prisma.meeting.updateMany({
+        where: ownClaim,
+        data: {
+          baasStatus: 'failed',
+          baasStatusCode: `create_bot_${createResult.statusCode}`,
+          processingLeaseExpiresAt: null
+        }
+      })
+    } else {
+      await prisma.meeting.updateMany({
+        where: ownClaim,
+        data: {
+          baasBotId: claim.baasBotId,
+          baasStatus: claim.baasStatus,
+          baasStatusCode: claim.baasStatusCode,
+          processingLeaseExpiresAt: null
+        }
+      })
+    }
     throw new DispatchError(
       createResult.statusCode >= 500 ? 502 : 400,
       createResult.message || createResult.error,
@@ -203,14 +231,20 @@ async function _createBotForClaim(
 
   const botId = createResult.data.bot_id
 
-  // baasStatus is left alone: webhooks may already have advanced it.
+  // baasStatus is left alone: webhooks may already have advanced it. A bot
+  // that already failed or completed is not saved.
   const saved = await prisma.meeting.updateMany({
-    where: { deletedAt: null, ...ownClaim },
+    where: {
+      deletedAt: null,
+      baasStatus: { notIn: ['failed', 'completed'] },
+      ...ownClaim
+    },
     data: { baasBotId: botId, processingLeaseExpiresAt: null }
   })
 
   if (saved.count === 0) {
-    // Meeting was (soft) deleted or the lease expired and was re-claimed.
+    // Meeting was (soft) deleted, the lease expired and was re-claimed, or
+    // the bot already finished.
     await client.leaveBot({ bot_id: botId })
     throw new DispatchError(409, 'Meeting changed during dispatch', claim.id)
   }

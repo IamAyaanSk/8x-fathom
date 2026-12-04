@@ -48,7 +48,7 @@ Both enums keep their six values. New columns: `baasStatusCode`, `baasCheckedAt`
 | processing           | processing, retry later | A step failed temporarily                                                       |
 | processing           | failed                  | Missing or unparseable transcript, embedding mismatch, or the attempt limit     |
 
-**Retry policy.** After attempt N (1–6) the next one waits 30s, 2m, 10m, 30m, 1h, 2h; the 7th failure is final (about 3h45m in total). The lease doubles as "not before", so one claim rule covers first runs, retries and crash recovery. `processingError` keeps the last reason. Failed processing is final: no reprocess action and no automatic re-queue.
+**Retry policy.** After attempt N (1–6) the next one waits 30s, 2m, 10m, 30m, 1h, 2h; the 7th failure is final (about 3h45m in total). The lease doubles as "not before", so one claim rule covers first runs, retries and crash recovery. `processingError` keeps the last reason. Failed processing is final: no reprocess action and no automatic re-queue. Every AI request (LLM and embeddings) times out after 10 min, so a run stays inside its 45 min lease and a second run never repeats billed calls alongside it.
 
 **Manual-only join retry.** The worker never sends a bot to a `failed` meeting. Upcoming lists a meeting until it ends, so the Retry button stays reachable while it runs.
 

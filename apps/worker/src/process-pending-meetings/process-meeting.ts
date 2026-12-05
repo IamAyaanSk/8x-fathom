@@ -50,7 +50,13 @@ async function _runSummaryStep({
   }
 }
 
-/** Returns the error message, or null on success. */
+/**
+ * Returns the error message, or null on success.
+ *
+ * @deprecated Duplicates the action items stored by
+ * `ingestMeetingTranscriptSections` (ADR 0016). Remove before merging, with
+ * `actionItemsExtractedAt` in the ready condition.
+ */
 async function _runActionItemsStep({
   meetingId,
   meetingTitle,

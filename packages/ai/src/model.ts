@@ -1,5 +1,10 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import type { EmbeddingModel, LanguageModel } from 'ai'
+import {
+  extractJsonMiddleware,
+  wrapLanguageModel,
+  type EmbeddingModel,
+  type LanguageModel
+} from 'ai'
 import { createWorkersAI } from 'workers-ai-provider'
 
 /**
@@ -32,13 +37,26 @@ const lmstudio = createOpenAICompatible({
   name: 'lmstudio',
   baseURL: process.env.LM_STUDIO_BASE_URL!,
   apiKey: process.env.LM_STUDIO_API_KEY!,
+  // Send `json_schema` for structured output: LM Studio rejects `json_object`.
+  supportsStructuredOutputs: true,
   fetch: _fetchWithTimeout
 })
 
-export const llmModel: LanguageModel =
+const _baseLlmModel =
   process.env.NODE_ENV === 'production'
     ? cloudflareAI('@cf/zai-org/glm-4.7-flash')
     : lmstudio('nvidia/nemotron-3-nano-4b')
+
+export const llmModel: LanguageModel = _baseLlmModel
+
+/**
+ * For structured output. Strips the markdown fences a model may wrap its
+ * JSON in, which would otherwise fail parsing.
+ */
+export const llmJsonModel: LanguageModel = wrapLanguageModel({
+  model: _baseLlmModel,
+  middleware: extractJsonMiddleware()
+})
 
 export const embeddingModel: EmbeddingModel =
   process.env.NODE_ENV === 'production'

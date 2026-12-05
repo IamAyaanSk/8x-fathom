@@ -24,6 +24,11 @@ export {
   summaryTemplateSectionHeadings
 } from './agents/summary-templates.js'
 export {
+  generateMeetingTranscriptSections,
+  meetingTranscriptSectionSchema,
+  type MeetingTranscriptSection
+} from './agents/transcript-sections-agent.js'
+export {
   generateEmbedding,
   generateEmbeddings,
   embeddingToPgVectorLiteral

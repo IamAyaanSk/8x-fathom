@@ -48,7 +48,7 @@ db, ai, r2, meeting-dispatch, env → server, worker
 | `ui-web`                | UI primitives + `globals.css` theme tokens                                             |
 | `database` (`@repo/db`) | Prisma schema, migrations, client singleton                                            |
 | `meeting-dispatch`      | `createBot` + leased dispatch claim ([ADR 0010](decisions/0010-bot-dispatch-lease.md)) |
-| `ai`                    | Models, summary / action-item / assistant agents, embeddings                           |
+| `ai`                    | Models, sections / summary / action-item / assistant agents, embeddings                |
 | `r2`                    | R2 client, upload-from-URL, presigned GET                                              |
 | `env`                   | `unsafeValidateEnv`, `NODE_ENV` helpers                                                |
 
@@ -61,7 +61,7 @@ State lives on `Meeting` (`baasStatus` + `processingStatus`); there is no job qu
 3. **Status**: MeetingBaas `bot.status_change` webhook → `baasStatus`, forward only (`joining` → `in_waiting_room` → `in_call_recording` → `transcribing` → `completed` | `failed`). Worker `reconcile-bot-status` (every 10 min) polls quiet bots as a fallback and closes stale ones.
 4. **Completed**: `bot.completed` stores signed URLs + participants → `processingStatus: importing`.
 5. **Import**: worker `import-meeting-artifacts` (every 15s) streams to R2 (`meetings/<id>/…`) → `pending`.
-6. **Process**: worker `process-pending-meetings` (every 30s) → chat, transcript turns, summary, action items, embeddings → `ready`. A transcript under 50 words fails here ([ADR 0014](decisions/0014-transcript-turns.md)).
+6. **Process**: worker `process-pending-meetings` (every 30s) → chat, transcript turns, sections (in memory), summary, action items, embeddings → `ready`. A transcript under 50 words fails here ([ADR 0014](decisions/0014-transcript-turns.md)). Sections: [ADR 0015](decisions/0015-transcript-sections.md).
 7. **Read**: presigned playback URL (1 h), transcript, share via `shareSlug`, RAG via `<=>` on `TranscriptChunk.embedding`.
 
 Every transition is a single conditional write, MeetingBaas events only touch their own bot's meeting, and import and processing retry with backoff up to 7 attempts, keeping the last reason in `processingError` ([ADR 0013](decisions/0013-meeting-state-machine.md)).

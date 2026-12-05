@@ -10,6 +10,7 @@ import { getErrorMessage } from '#src/error'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingEmbeddings } from '#src/process-pending-meetings/ingest-embeddings'
 import { ingestMeetingTranscriptTurns } from '#src/process-pending-meetings/ingest-transcript-turns'
+import { runTranscriptSectionsStep } from '#src/process-pending-meetings/run-transcript-sections-step'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
 import {
   extendMeetingProcessingLease,
@@ -192,6 +193,16 @@ export async function processMeeting(
   }
 
   const errors = turnsError ? [turnsError] : []
+
+  // Held in memory for the next pipeline step. Without stored turns, the
+  // turns error is already recorded. No marker yet, so it runs every attempt.
+  if (!turnsError) {
+    const sectionsResult = await runTranscriptSectionsStep(meetingId)
+    if (!sectionsResult.ok) {
+      errors.push(sectionsResult.error)
+    }
+  }
+
   errors.push(...(await _runTranscriptArtifactSteps(meetingId)))
 
   // A step may have failed the meeting for good.
@@ -204,24 +215,28 @@ export async function processMeeting(
     errors.push(embeddingsError)
   }
 
-  const finished = await prisma.meeting.updateMany({
-    where: {
-      id: meetingId,
-      processingStatus: 'processing',
-      summary: { not: null },
-      actionItemsExtractedAt: { not: null },
-      transcriptTurnsIngestedAt: { not: null },
-      transcriptEmbeddingsExtractedAt: { not: null }
-    },
-    data: {
-      processingStatus: 'ready',
-      processingLeaseExpiresAt: null,
-      processingError: null
-    }
-  })
+  // A failed step without a marker (sections) must still keep the meeting
+  // from ready. Steps with a marker only fail while it is unset.
+  if (errors.length === 0) {
+    const finished = await prisma.meeting.updateMany({
+      where: {
+        id: meetingId,
+        processingStatus: 'processing',
+        summary: { not: null },
+        actionItemsExtractedAt: { not: null },
+        transcriptTurnsIngestedAt: { not: null },
+        transcriptEmbeddingsExtractedAt: { not: null }
+      },
+      data: {
+        processingStatus: 'ready',
+        processingLeaseExpiresAt: null,
+        processingError: null
+      }
+    })
 
-  if (finished.count > 0) {
-    return
+    if (finished.count > 0) {
+      return
+    }
   }
 
   // Changes nothing if a step failed the meeting meanwhile.

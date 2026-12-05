@@ -61,7 +61,7 @@ State lives on `Meeting` (`baasStatus` + `processingStatus`); there is no job qu
 3. **Status**: MeetingBaas `bot.status_change` webhook → `baasStatus`, forward only (`joining` → `in_waiting_room` → `in_call_recording` → `transcribing` → `completed` | `failed`). Worker `reconcile-bot-status` (every 10 min) polls quiet bots as a fallback and closes stale ones.
 4. **Completed**: `bot.completed` stores signed URLs + participants → `processingStatus: importing`.
 5. **Import**: worker `import-meeting-artifacts` (every 15s) streams to R2 (`meetings/<id>/…`) → `pending`.
-6. **Process**: worker `process-pending-meetings` (every 30s) → chat, summary, action items, embeddings → `ready`.
+6. **Process**: worker `process-pending-meetings` (every 30s) → chat, transcript turns, summary, action items, embeddings → `ready`. A transcript under 50 words fails here ([ADR 0014](decisions/0014-transcript-turns.md)).
 7. **Read**: presigned playback URL (1 h), transcript, share via `shareSlug`, RAG via `<=>` on `TranscriptChunk.embedding`.
 
 Every transition is a single conditional write, MeetingBaas events only touch their own bot's meeting, and import and processing retry with backoff up to 7 attempts, keeping the last reason in `processingError` ([ADR 0013](decisions/0013-meeting-state-machine.md)).
@@ -70,7 +70,7 @@ The UI phase is derived only through `getMeetingUiStatus` in `@repo/shared-utils
 
 ## Data model
 
-`packages/database/prisma/schema.prisma`: Better Auth tables (`user`, `session`, `account`, `verification`), `CalendarWatch`, `Meeting`, `MeetingParticipant`, `MeetingChatMessage`, `Highlight`, `ScratchpadEntry`, `ActionItem`, `TranscriptChunk` (`Unsupported("vector")`, raw SQL only).
+`packages/database/prisma/schema.prisma`: Better Auth tables (`user`, `session`, `account`, `verification`), `CalendarWatch`, `Meeting`, `MeetingParticipant`, `MeetingChatMessage`, `Highlight`, `ScratchpadEntry`, `ActionItem`, `TranscriptChunk` (`Unsupported("vector")`, raw SQL only), `TranscriptTurn`.
 
 ## Web routes
 

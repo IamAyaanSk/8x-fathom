@@ -19,3 +19,4 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0011](0011-meeting-soft-delete.md)         | Meetings are soft deleted via `deletedAt`            | Accepted |
 | [0012](0012-absolute-session-lifetime.md)   | Sessions expire 7 days after sign-in                 | Accepted |
 | [0013](0013-meeting-state-machine.md)       | Meeting state machine: atomic, forward-only, bounded | Accepted |
+| [0014](0014-transcript-turns.md)            | Transcripts stored as turns, without embeddings      | Accepted |

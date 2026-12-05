@@ -295,6 +295,34 @@ export const meetingTranscriptLineSchema = z.object({
 
 export type MeetingTranscriptLine = z.infer<typeof meetingTranscriptLineSchema>
 
+export const meetingTranscriptLowConfidenceWordSchema =
+  meetingBaasTranscriptWordSchema.extend({ confidence: z.number() })
+
+export type MeetingTranscriptLowConfidenceWord = z.infer<
+  typeof meetingTranscriptLowConfidenceWordSchema
+>
+
+export const meetingTranscriptTurnMetadataSchema = z.object({
+  confidence: z.number().nullable(),
+  language: z.string().nullable(),
+  lowConfidenceWords: z.array(meetingTranscriptLowConfidenceWordSchema)
+})
+
+export type MeetingTranscriptTurnMetadata = z.infer<
+  typeof meetingTranscriptTurnMetadataSchema
+>
+
+export const meetingTranscriptTurnSchema = z.object({
+  turnIndex: z.number().int().min(0),
+  startSec: z.number(),
+  endSec: z.number(),
+  speaker: z.string().nullable(),
+  text: z.string(),
+  metadata: meetingTranscriptTurnMetadataSchema
+})
+
+export type MeetingTranscriptTurn = z.infer<typeof meetingTranscriptTurnSchema>
+
 // ============================================================================
 // 5. MeetingBaas Artifacts & Chat Files
 // ============================================================================

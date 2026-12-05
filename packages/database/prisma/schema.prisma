@@ -162,13 +162,15 @@ model Meeting {
   /// AI summary. Processing writes it only while it is null; the user can
   /// regenerate it.
   summary                         String?
-  /// Step marker: action items were extracted. Ready needs this, summary and
-  /// transcriptEmbeddingsExtractedAt.
+  /// Step marker: action items were extracted. Ready needs this, summary,
+  /// transcriptTurnsIngestedAt and transcriptEmbeddingsExtractedAt.
   actionItemsExtractedAt          DateTime?
   /// Step marker: chat messages were stored. Best effort, not needed for ready.
   chatMessagesIngestedAt          DateTime?
   /// Step marker: transcript chunks and their embeddings were stored.
   transcriptEmbeddingsExtractedAt DateTime?
+  /// Step marker: transcript turns were stored (ADR 0014).
+  transcriptTurnsIngestedAt       DateTime?
   /// Lease of whoever is working on the meeting: dispatch (2 min while
   /// createBot runs), or the import or processing worker. Also the "not before"
   /// time of a scheduled retry. Null or in the past means free.
@@ -180,6 +182,7 @@ model Meeting {
   scratchpadEntries               ScratchpadEntry[]
   actionItems                     ActionItem[]
   transcriptChunks                TranscriptChunk[]
+  transcriptTurns                 TranscriptTurn[]
   participants                    MeetingParticipant[]
   chatMessages                    MeetingChatMessage[]
   createdAt                       DateTime             @default(now())
@@ -281,4 +284,27 @@ model TranscriptChunk {
 
   @@index([meetingId])
   @@map("transcript_chunk")
+}
+
+/// One speaker turn (a Deepgram utterance), written once by processing
+/// (ADR 0014).
+model TranscriptTurn {
+  id        String   @id @default(cuid())
+  meetingId String
+  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  /// 0-based position in the meeting, in order of start time.
+  turnIndex Int
+  /// Seconds from the start of the recording.
+  startSec  Float
+  endSec    Float
+  speaker   String?
+  /// Utterance text with low-confidence words marked `[word?]`.
+  text      String
+  /// `meetingTranscriptTurnMetadataSchema`: utterance confidence, language,
+  /// low-confidence words with their timings and scores.
+  metadata  Json
+  createdAt DateTime @default(now())
+
+  @@unique([meetingId, turnIndex])
+  @@map("transcript_turn")
 }

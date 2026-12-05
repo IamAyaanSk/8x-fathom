@@ -9,6 +9,7 @@ import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
 import { getErrorMessage } from '#src/error'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingEmbeddings } from '#src/process-pending-meetings/ingest-embeddings'
+import { ingestMeetingTranscriptTurns } from '#src/process-pending-meetings/ingest-transcript-turns'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
 import {
   extendMeetingProcessingLease,
@@ -182,7 +183,16 @@ export async function processMeeting(
   // Best-effort: chat messages never block a meeting from being ready.
   await ingestMeetingChatMessages(meetingId)
 
-  const errors = await _runTranscriptArtifactSteps(meetingId)
+  const turnsError = await ingestMeetingTranscriptTurns(meetingId)
+
+  // A missing, unparseable or too short transcript fails the meeting before
+  // any LLM call.
+  if (!(await _isStillProcessing(meetingId))) {
+    return
+  }
+
+  const errors = turnsError ? [turnsError] : []
+  errors.push(...(await _runTranscriptArtifactSteps(meetingId)))
 
   // A step may have failed the meeting for good.
   if (!(await _isStillProcessing(meetingId))) {
@@ -200,6 +210,7 @@ export async function processMeeting(
       processingStatus: 'processing',
       summary: { not: null },
       actionItemsExtractedAt: { not: null },
+      transcriptTurnsIngestedAt: { not: null },
       transcriptEmbeddingsExtractedAt: { not: null }
     },
     data: {

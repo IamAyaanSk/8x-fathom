@@ -2,7 +2,7 @@ import type { MeetingTranscriptTurn } from '@repo/shared-validations/meeting'
 import { generateText, Output, type LanguageModelUsage } from 'ai'
 import { z } from 'zod/v4'
 
-import { llmModel } from '../model.js'
+import { llmJsonModel } from '../model.js'
 
 const meetingTranscriptSectionTypeSchema = z
   .enum([
@@ -177,7 +177,7 @@ async function generateMeetingTranscriptSections({
   }
 
   const { output, usage } = await generateText({
-    model: llmModel,
+    model: llmJsonModel,
     instructions: _SECTIONS_INSTRUCTIONS,
     prompt: _buildPrompt(turns, lastTurn.turnIndex, meetingTitle),
     temperature: 0,

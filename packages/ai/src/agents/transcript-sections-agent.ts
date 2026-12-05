@@ -180,7 +180,6 @@ async function generateMeetingTranscriptSections({
     model: llmJsonModel,
     instructions: _SECTIONS_INSTRUCTIONS,
     prompt: _buildPrompt(turns, lastTurn.turnIndex, meetingTitle),
-    temperature: 0,
     output: Output.object({
       schema: meetingTranscriptSectionsResultSchema,
       name: 'transcript_sections'

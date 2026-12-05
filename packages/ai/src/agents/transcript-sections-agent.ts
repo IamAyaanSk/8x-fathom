@@ -8,6 +8,10 @@ import {
   type TranscriptPromptTurn
 } from './transcript-turn-prompt.js'
 
+const _MAX_SECTIONS = 8
+/** The first call, plus one more when it returns too many sections. */
+const _MAX_SECTIONS_ATTEMPTS = 2
+
 const _sectionTypeSchema = z
   .enum([
     'discussion',
@@ -56,7 +60,9 @@ const _sectionsResultSchema = z.object({
   sections: z
     .array(meetingTranscriptSectionSchema)
     .min(1)
-    .describe('Consecutive sections that together cover every turn, in order.')
+    .describe(
+      `Consecutive sections that together cover every turn, in order. At most ${_MAX_SECTIONS}.`
+    )
 })
 
 type MeetingTranscriptSection = z.infer<typeof meetingTranscriptSectionSchema>
@@ -77,6 +83,7 @@ const _SECTIONS_INSTRUCTIONS = [
   '',
   'Splitting:',
   '- Start a new section only where the subject, goal or activity clearly changes. Do not split on speaker changes.',
+  `- Return at most ${_MAX_SECTIONS} sections. If there are more topics, merge neighbouring related ones.`,
   '- Prefer fewer, meaningful sections. A section normally spans several turns. A one-turn section is allowed only when that turn is a distinct topic on its own.',
   '- Greetings, logistics and off-topic chat at the start or end form their own small_talk section, unless they are only a turn or two, which then join the adjacent section.',
   '- A short meeting with one topic is one section.',
@@ -148,10 +155,38 @@ function _assertSectionsCoverTurns(
   }
 }
 
+type _SectionsResult = {
+  sections: MeetingTranscriptSection[]
+  tokenUsage: LanguageModelUsage
+}
+
+/** One model call. Throws when the sections do not cover every turn. */
+async function _generateSectionsOnce(
+  turns: TranscriptPromptTurn[],
+  lastTurnIndex: number,
+  meetingTitle: string | undefined
+): Promise<_SectionsResult> {
+  const { output, usage } = await generateText({
+    model: llmJsonModel,
+    instructions: _SECTIONS_INSTRUCTIONS,
+    prompt: _buildPrompt(turns, lastTurnIndex, meetingTitle),
+    output: Output.object({
+      schema: _sectionsResultSchema,
+      name: 'transcript_sections'
+    })
+  })
+
+  _assertSectionsCoverTurns(output.sections, lastTurnIndex)
+
+  return { sections: output.sections, tokenUsage: usage }
+}
+
 /**
  * Splits a transcript's turns into consecutive topical sections. `turns`
  * must be in order and indexed from 0, as stored. Throws when the model's
- * sections do not cover every turn exactly once.
+ * sections do not cover every turn exactly once. Asks again when they are
+ * more than 8, and throws if they still are. `tokenUsage` is that of the
+ * accepted call.
  */
 async function generateMeetingTranscriptSections({
   turns,
@@ -159,28 +194,34 @@ async function generateMeetingTranscriptSections({
 }: {
   turns: TranscriptPromptTurn[]
   meetingTitle?: string
-}): Promise<{
-  sections: MeetingTranscriptSection[]
-  tokenUsage: LanguageModelUsage
-}> {
+}): Promise<_SectionsResult> {
   const lastTurn = turns.at(-1)
   if (!lastTurn) {
     throw new Error('Transcript has no turns')
   }
 
-  const { output, usage } = await generateText({
-    model: llmJsonModel,
-    instructions: _SECTIONS_INSTRUCTIONS,
-    prompt: _buildPrompt(turns, lastTurn.turnIndex, meetingTitle),
-    output: Output.object({
-      schema: _sectionsResultSchema,
-      name: 'transcript_sections'
-    })
-  })
+  for (let attempt = 1; ; attempt++) {
+    const result = await _generateSectionsOnce(
+      turns,
+      lastTurn.turnIndex,
+      meetingTitle
+    )
+    const count = result.sections.length
 
-  _assertSectionsCoverTurns(output.sections, lastTurn.turnIndex)
+    if (count <= _MAX_SECTIONS) {
+      return result
+    }
 
-  return { sections: output.sections, tokenUsage: usage }
+    if (attempt >= _MAX_SECTIONS_ATTEMPTS) {
+      throw new Error(
+        `Transcript split into ${count} sections, at most ${_MAX_SECTIONS} allowed`
+      )
+    }
+
+    console.warn(
+      `Transcript split into ${count} sections, at most ${_MAX_SECTIONS} allowed. Asking again.`
+    )
+  }
 }
 
 export { generateMeetingTranscriptSections, meetingTranscriptSectionSchema }

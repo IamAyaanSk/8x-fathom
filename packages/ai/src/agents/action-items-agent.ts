@@ -65,6 +65,10 @@ function _parseActionItemsFromModelText(text: string): MeetingActionItem[] {
   return meetingActionItemsResultSchema.parse(JSON.parse(jsonText)).actionItems
 }
 
+/**
+ * @deprecated Section notes store the owner in its own column (ADR 0016).
+ * Remove before merging.
+ */
 export function formatMeetingActionItemText(item: MeetingActionItem): string {
   const owner = item.owner?.trim() || 'Unassigned'
   const body = item.text.trim()
@@ -76,6 +80,10 @@ export function formatMeetingActionItemText(item: MeetingActionItem): string {
   return `${owner}: ${body}`
 }
 
+/**
+ * @deprecated Replaced by the per-section action items of
+ * `generateMeetingSectionNotes` (ADR 0016). Remove before merging.
+ */
 export async function generateMeetingActionItems({
   transcript,
   meetingTitle

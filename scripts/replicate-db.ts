@@ -72,7 +72,10 @@ export const CANONICAL_TABLE_ORDER: readonly string[] = [
   'scratchpad_entry',
   'action_item',
   'transcript_chunk',
-  'transcript_turn'
+  'transcript_turn',
+  'meeting_section',
+  'meeting_decision',
+  'meeting_open_question'
 ]
 
 // ============================================================================
@@ -393,6 +396,9 @@ function buildTableWhereClause(
     case 'action_item':
     case 'transcript_chunk':
     case 'transcript_turn':
+    case 'meeting_section':
+    case 'meeting_decision':
+    case 'meeting_open_question':
       return {
         text: 'WHERE "meetingId" IN (SELECT "id" FROM "meeting" WHERE "userId" = $1)',
         params: [userFilterId]

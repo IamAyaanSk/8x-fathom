@@ -32,6 +32,8 @@ const lmstudio = createOpenAICompatible({
   name: 'lmstudio',
   baseURL: process.env.LM_STUDIO_BASE_URL!,
   apiKey: process.env.LM_STUDIO_API_KEY!,
+  // Send `json_schema` for structured output: LM Studio rejects `json_object`.
+  supportsStructuredOutputs: true,
   fetch: _fetchWithTimeout
 })
 

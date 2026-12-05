@@ -26,11 +26,7 @@ export {
 export {
   generateMeetingTranscriptSections,
   meetingTranscriptSectionSchema,
-  meetingTranscriptSectionsResultSchema,
-  meetingTranscriptSectionTypeSchema,
-  type MeetingTranscriptSection,
-  type MeetingTranscriptSectionTurn,
-  type MeetingTranscriptSectionType
+  type MeetingTranscriptSection
 } from './agents/transcript-sections-agent.js'
 export {
   generateEmbedding,

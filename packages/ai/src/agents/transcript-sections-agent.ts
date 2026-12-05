@@ -4,7 +4,7 @@ import { z } from 'zod/v4'
 
 import { llmJsonModel } from '../model.js'
 
-const meetingTranscriptSectionTypeSchema = z
+const _sectionTypeSchema = z
   .enum([
     'discussion',
     'decision',
@@ -45,19 +45,16 @@ const meetingTranscriptSectionSchema = z.object({
     .describe(
       'One sentence of at most 30 words: what happened or was concluded.'
     ),
-  type: meetingTranscriptSectionTypeSchema
+  type: _sectionTypeSchema
 })
 
-const meetingTranscriptSectionsResultSchema = z.object({
+const _sectionsResultSchema = z.object({
   sections: z
     .array(meetingTranscriptSectionSchema)
     .min(1)
     .describe('Consecutive sections that together cover every turn, in order.')
 })
 
-type MeetingTranscriptSectionType = z.infer<
-  typeof meetingTranscriptSectionTypeSchema
->
 type MeetingTranscriptSection = z.infer<typeof meetingTranscriptSectionSchema>
 type MeetingTranscriptSectionTurn = Pick<
   MeetingTranscriptTurn,
@@ -181,7 +178,7 @@ async function generateMeetingTranscriptSections({
     instructions: _SECTIONS_INSTRUCTIONS,
     prompt: _buildPrompt(turns, lastTurn.turnIndex, meetingTitle),
     output: Output.object({
-      schema: meetingTranscriptSectionsResultSchema,
+      schema: _sectionsResultSchema,
       name: 'transcript_sections'
     })
   })
@@ -191,14 +188,5 @@ async function generateMeetingTranscriptSections({
   return { sections: output.sections, tokenUsage: usage }
 }
 
-export {
-  generateMeetingTranscriptSections,
-  meetingTranscriptSectionSchema,
-  meetingTranscriptSectionsResultSchema,
-  meetingTranscriptSectionTypeSchema
-}
-export type {
-  MeetingTranscriptSection,
-  MeetingTranscriptSectionTurn,
-  MeetingTranscriptSectionType
-}
+export { generateMeetingTranscriptSections, meetingTranscriptSectionSchema }
+export type { MeetingTranscriptSection }

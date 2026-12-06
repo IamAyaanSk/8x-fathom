@@ -1,7 +1,6 @@
 import {
   formatMeetingActionItemText,
-  generateMeetingActionItems,
-  generateMeetingSummary
+  generateMeetingActionItems
 } from '@repo/ai'
 import { prisma } from '@repo/db'
 import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
@@ -9,6 +8,7 @@ import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
 import { getErrorMessage } from '#src/error'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingEmbeddings } from '#src/process-pending-meetings/ingest-embeddings'
+import { ingestMeetingSummary } from '#src/process-pending-meetings/ingest-meeting-summary'
 import { ingestMeetingSectionEmbeddings } from '#src/process-pending-meetings/ingest-section-embeddings'
 import { ingestMeetingTranscriptSections } from '#src/process-pending-meetings/ingest-transcript-sections'
 import { ingestMeetingTranscriptTurns } from '#src/process-pending-meetings/ingest-transcript-turns'
@@ -23,32 +23,6 @@ type TranscriptStepParams = {
   meetingId: string
   meetingTitle: string
   transcript: string
-}
-
-/** Returns the error message, or null on success. */
-async function _runSummaryStep({
-  meetingId,
-  meetingTitle,
-  transcript
-}: TranscriptStepParams): Promise<string | null> {
-  try {
-    const { summary } = await generateMeetingSummary({
-      transcript,
-      meetingTitle,
-      template: 'enhanced'
-    })
-
-    // Never overwrite a summary saved meanwhile (another run, or the user
-    // regenerating it).
-    await prisma.meeting.updateMany({
-      where: { id: meetingId, summary: null },
-      data: { summary }
-    })
-    return null
-  } catch (error) {
-    console.error(`Summary generation failed for ${meetingId}:`, error)
-    return `Summary: ${getErrorMessage(error)}`
-  }
 }
 
 /**
@@ -97,7 +71,10 @@ async function _runActionItemsStep({
   }
 }
 
-/** Summary and action items. Returns the error messages of failed steps. */
+/**
+ * The deprecated action items step on the whole transcript. Returns the
+ * error messages of failed steps.
+ */
 async function _runTranscriptArtifactSteps(
   meetingId: string
 ): Promise<string[]> {
@@ -107,7 +84,6 @@ async function _runTranscriptArtifactSteps(
       id: true,
       title: true,
       transcriptR2Key: true,
-      summary: true,
       actionItemsExtractedAt: true
     }
   })
@@ -116,10 +92,7 @@ async function _runTranscriptArtifactSteps(
     return []
   }
 
-  const needsSummary = meeting.summary === null
-  const needsActionItems = meeting.actionItemsExtractedAt === null
-
-  if (!needsSummary && !needsActionItems) {
+  if (meeting.actionItemsExtractedAt !== null) {
     return []
   }
 
@@ -147,26 +120,13 @@ async function _runTranscriptArtifactSteps(
     return [reason]
   }
 
-  const errors: string[] = []
-  const stepParams = {
+  await extendMeetingProcessingLease(meetingId)
+  const error = await _runActionItemsStep({
     meetingId: meeting.id,
     meetingTitle: meeting.title,
     transcript
-  }
-
-  if (needsSummary) {
-    await extendMeetingProcessingLease(meetingId)
-    const error = await _runSummaryStep(stepParams)
-    if (error) errors.push(error)
-  }
-
-  if (needsActionItems) {
-    await extendMeetingProcessingLease(meetingId)
-    const error = await _runActionItemsStep(stepParams)
-    if (error) errors.push(error)
-  }
-
-  return errors
+  })
+  return error ? [error] : []
 }
 
 async function _isStillProcessing(meetingId: string): Promise<boolean> {
@@ -210,7 +170,7 @@ export async function processMeeting(
     }
   }
 
-  // Section embeddings need the stored sections.
+  // Section embeddings and the summary need the stored sections.
   const hasSections = errors.length === 0
   if (hasSections) {
     const sectionEmbeddingsError =
@@ -225,6 +185,14 @@ export async function processMeeting(
   // A step may have failed the meeting for good.
   if (!(await _isStillProcessing(meetingId))) {
     return
+  }
+
+  // After the action items step, so the summary gets its items too.
+  if (hasSections) {
+    const summaryError = await ingestMeetingSummary(meetingId)
+    if (summaryError) {
+      errors.push(summaryError)
+    }
   }
 
   const embeddingsError = await ingestMeetingEmbeddings(meetingId)

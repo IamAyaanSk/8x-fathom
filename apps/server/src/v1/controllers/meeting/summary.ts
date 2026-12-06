@@ -5,11 +5,9 @@ import {
   type PostMeetingSummaryGenerateResponse
 } from '@repo/api-contract/v1/meeting/summary'
 import { prisma } from '@repo/db'
-import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
 import type { NextFunction, Request, Response } from 'express'
 
 import '#src/types/express'
-import { getR2ObjectUtf8 } from '#src/r2-storage'
 import { isDemoUserEmail } from '#src/services/demo/index'
 import { HttpError } from '#src/v1/errors/http-error'
 
@@ -46,7 +44,22 @@ const postMeetingSummaryGenerateController = async (
       select: {
         id: true,
         title: true,
-        transcriptR2Key: true
+        sections: {
+          orderBy: { sectionIndex: 'asc' },
+          select: { title: true, gist: true, type: true, summary: true }
+        },
+        actionItems: {
+          orderBy: { timestampSec: 'asc' },
+          select: { owner: true, text: true }
+        },
+        decisions: {
+          orderBy: { timestampSec: 'asc' },
+          select: { text: true }
+        },
+        openQuestions: {
+          orderBy: { timestampSec: 'asc' },
+          select: { text: true }
+        }
       }
     })
 
@@ -54,30 +67,27 @@ const postMeetingSummaryGenerateController = async (
       throw new HttpError(404, 'Meeting not found')
     }
 
-    if (!meeting.transcriptR2Key) {
-      throw new HttpError(409, 'Meeting transcript is not available yet')
-    }
-
-    let transcript: string
-    try {
-      const rawTranscript = await getR2ObjectUtf8(meeting.transcriptR2Key)
-      transcript = formatMeetingBaasTranscriptForAgent(rawTranscript)
-    } catch {
-      throw new HttpError(502, 'Failed to load meeting transcript')
+    // TODO: meetings processed before section notes (ADR 0016) land here
+    // too. Drop this note once that data is deleted.
+    if (meeting.sections.length === 0) {
+      throw new HttpError(409, 'Meeting notes are not available yet')
     }
 
     const { template, detail } = bodyResult.data
 
     const { summary } = await generateMeetingSummary({
-      transcript,
       meetingTitle: meeting.title,
       template,
-      additionalDirections: detail
+      additionalDirections: detail,
+      sections: meeting.sections,
+      actionItems: meeting.actionItems,
+      decisions: meeting.decisions,
+      openQuestions: meeting.openQuestions
     })
 
     await prisma.meeting.update({
       where: { id: meeting.id },
-      data: { summary }
+      data: { summary, summaryTemplate: template }
     })
 
     res.json({

@@ -9,6 +9,7 @@ import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
 import { getErrorMessage } from '#src/error'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingEmbeddings } from '#src/process-pending-meetings/ingest-embeddings'
+import { ingestMeetingSectionEmbeddings } from '#src/process-pending-meetings/ingest-section-embeddings'
 import { ingestMeetingTranscriptSections } from '#src/process-pending-meetings/ingest-transcript-sections'
 import { ingestMeetingTranscriptTurns } from '#src/process-pending-meetings/ingest-transcript-turns'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
@@ -209,6 +210,16 @@ export async function processMeeting(
     }
   }
 
+  // Section embeddings need the stored sections.
+  const hasSections = errors.length === 0
+  if (hasSections) {
+    const sectionEmbeddingsError =
+      await ingestMeetingSectionEmbeddings(meetingId)
+    if (sectionEmbeddingsError) {
+      errors.push(sectionEmbeddingsError)
+    }
+  }
+
   errors.push(...(await _runTranscriptArtifactSteps(meetingId)))
 
   // A step may have failed the meeting for good.
@@ -231,6 +242,7 @@ export async function processMeeting(
         actionItemsExtractedAt: { not: null },
         transcriptTurnsIngestedAt: { not: null },
         transcriptSectionsExtractedAt: { not: null },
+        sectionEmbeddingsExtractedAt: { not: null },
         transcriptEmbeddingsExtractedAt: { not: null }
       },
       data: {

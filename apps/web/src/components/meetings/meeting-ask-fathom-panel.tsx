@@ -1,4 +1,5 @@
 import { useChat } from '@ai-sdk/react'
+import type { MeetingAssistantToolName } from '@repo/shared-validations/meeting-assistant'
 import { Bubble, BubbleContent } from '@repo/ui-web/components/bubble'
 import { Button } from '@repo/ui-web/components/button'
 import { Marker, MarkerContent } from '@repo/ui-web/components/marker'
@@ -17,7 +18,7 @@ import {
 } from '@repo/ui-web/components/message-scroller'
 import { Textarea } from '@repo/ui-web/components/textarea'
 import { cn } from '@repo/ui-web/lib/utils'
-import { DefaultChatTransport } from 'ai'
+import { DefaultChatTransport, getStaticToolName, isStaticToolUIPart } from 'ai'
 import {
   ArrowUp,
   ArrowUpRight,
@@ -37,6 +38,14 @@ import {
 } from '#lib/meeting-assistant-api'
 
 const MAX_MESSAGE_LENGTH = 300
+
+const TOOL_STATUS_LABELS: Record<MeetingAssistantToolName, string> = {
+  searchMeetingSummaries: 'Searching your meetings…',
+  getMeetingSummary: 'Reading the summary…',
+  getTranscriptTurns: 'Reading the transcript…',
+  searchTranscriptTurns: 'Searching transcripts…',
+  getMeetingNotes: 'Reading meeting notes…'
+}
 
 type StarterQuestion = {
   icon: typeof ListTree
@@ -173,14 +182,16 @@ function AssistantMessage({ message }: { message: MeetingAssistantUIMessage }) {
             )
           }
 
-          if (part.type === 'tool-searchAllMeetBase') {
+          if (isStaticToolUIPart(part)) {
             if (
               part.state === 'input-streaming' ||
               part.state === 'input-available'
             ) {
               return (
                 <Marker key={part.toolCallId} role="status">
-                  <MarkerContent>Searching transcripts…</MarkerContent>
+                  <MarkerContent>
+                    {TOOL_STATUS_LABELS[getStaticToolName(part)]}
+                  </MarkerContent>
                 </Marker>
               )
             }
@@ -191,7 +202,9 @@ function AssistantMessage({ message }: { message: MeetingAssistantUIMessage }) {
                   role="alert"
                   className="text-destructive"
                 >
-                  <MarkerContent>Search failed. Try again.</MarkerContent>
+                  <MarkerContent>
+                    Could not read your meetings. Try again.
+                  </MarkerContent>
                 </Marker>
               )
             }

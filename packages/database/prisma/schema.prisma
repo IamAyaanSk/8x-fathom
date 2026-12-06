@@ -162,9 +162,11 @@ model Meeting {
   /// AI summary. Processing writes it only while it is null; the user can
   /// regenerate it.
   summary                         String?
+  /// `SummaryTemplateId` the summary was written with (ADR 0017).
+  summaryTemplate                 String?
   /// Step marker: action items were extracted. Ready needs this, summary,
-  /// transcriptTurnsIngestedAt, transcriptSectionsExtractedAt and
-  /// transcriptEmbeddingsExtractedAt.
+  /// transcriptTurnsIngestedAt, transcriptSectionsExtractedAt,
+  /// sectionEmbeddingsExtractedAt and transcriptEmbeddingsExtractedAt.
   actionItemsExtractedAt          DateTime?
   /// Step marker: chat messages were stored. Best effort, not needed for ready.
   chatMessagesIngestedAt          DateTime?
@@ -175,6 +177,8 @@ model Meeting {
   /// Step marker: sections were stored with their action items, decisions and
   /// open questions (ADR 0016).
   transcriptSectionsExtractedAt   DateTime?
+  /// Step marker: each section's summary embedding was stored (ADR 0017).
+  sectionEmbeddingsExtractedAt    DateTime?
   /// Lease of whoever is working on the meeting: dispatch (2 min while
   /// createBot runs), or the import or processing worker. Also the "not before"
   /// time of a scheduled retry. Null or in the past means free.
@@ -347,6 +351,9 @@ model MeetingSection {
   gist           String
   type           MeetingSectionType
   summary        String
+  /// Embedding of the section summary. Null until the section embeddings
+  /// step (ADR 0017). Raw SQL only.
+  embedding      Unsupported("vector")?
   createdAt      DateTime           @default(now())
 
   @@unique([meetingId, sectionIndex])

@@ -1,3 +1,5 @@
+// TODO: deprecated
+
 import { generateText, type LanguageModelUsage } from 'ai'
 import { z } from 'zod/v4'
 

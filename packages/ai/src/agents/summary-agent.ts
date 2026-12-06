@@ -1,53 +1,96 @@
-import { generateText } from 'ai'
+import { generateText, type LanguageModelUsage } from 'ai'
 import { z } from 'zod/v4'
 
 import { llmModel } from '../model.js'
+import type { MeetingSectionNotes } from './section-notes-agent.js'
 import {
   buildMeetingSummarySystemPrompt,
-  type SummaryTemplateId,
-  summaryTemplateIdSchema
+  type SummaryTemplateId
 } from './summary-templates.js'
 
-export const meetingSummarySchema = z.object({
+const meetingSummarySchema = z.object({
   summary: z
     .string()
     .min(1)
     .describe('Section-based meeting summary in markdown.')
 })
 
-export async function generateMeetingSummary({
-  transcript,
-  meetingTitle,
-  template = 'enhanced',
-  additionalDirections
-}: {
-  transcript: string
+type MeetingSummaryInput = {
   meetingTitle?: string
-  template?: SummaryTemplateId
+  template: SummaryTemplateId
   additionalDirections?: string
-}) {
-  const parsedTemplate = summaryTemplateIdSchema.parse(template)
+  sections: Pick<MeetingSectionNotes, 'title' | 'gist' | 'type' | 'summary'>[]
+  actionItems: Pick<
+    MeetingSectionNotes['actionItems'][number],
+    'owner' | 'text'
+  >[]
+  decisions: Pick<MeetingSectionNotes['decisions'][number], 'text'>[]
+  openQuestions: Pick<MeetingSectionNotes['openQuestions'][number], 'text'>[]
+}
 
-  const trimmedTranscript = transcript.trim()
-  if (!trimmedTranscript) {
-    throw new Error('Transcript is empty')
+function _formatList(tag: string, lines: string[]): string {
+  const body = lines.length > 0 ? lines : ['(none)']
+  return [`<${tag}>`, ...body, `</${tag}>`].join('\n')
+}
+
+function _buildPrompt(input: MeetingSummaryInput): string {
+  const title = input.meetingTitle?.trim() || 'Untitled meeting'
+  const sections = input.sections.map((section, index) =>
+    [
+      `<section index="${index}">`,
+      `Title: ${section.title}`,
+      `Type: ${section.type}`,
+      `Gist: ${section.gist}`,
+      `Summary: ${section.summary}`,
+      '</section>'
+    ].join('\n')
+  )
+
+  return [
+    `Meeting title: ${title}`,
+    ['<sections>', ...sections, '</sections>'].join('\n'),
+    _formatList(
+      'action_items',
+      // No owner prefix when unknown: deprecated items carry it in the text.
+      input.actionItems.map((item) =>
+        item.owner ? `- ${item.owner}: ${item.text}` : `- ${item.text}`
+      )
+    ),
+    _formatList(
+      'decisions',
+      input.decisions.map((decision) => `- ${decision.text}`)
+    ),
+    _formatList(
+      'open_questions',
+      input.openQuestions.map((question) => `- ${question.text}`)
+    )
+  ].join('\n\n')
+}
+
+/**
+ * Writes the markdown summary shown to the user from the meeting's section
+ * notes. Throws when there are no sections.
+ */
+async function generateMeetingSummary(input: MeetingSummaryInput): Promise<{
+  summary: string
+  tokenUsage: LanguageModelUsage
+}> {
+  if (input.sections.length === 0) {
+    throw new Error('Meeting has no sections')
   }
-
-  const title = meetingTitle?.trim() || 'Untitled meeting'
 
   const { text, usage } = await generateText({
     model: llmModel,
     system: buildMeetingSummarySystemPrompt({
-      template: parsedTemplate,
-      additionalDirections
+      template: input.template,
+      additionalDirections: input.additionalDirections
     }),
-    prompt: `Meeting title: ${title}\n\nTranscript:\n${trimmedTranscript}`
+    prompt: _buildPrompt(input)
   })
 
   const summary = meetingSummarySchema.parse({ summary: text.trim() }).summary
 
-  return {
-    summary,
-    tokenUsage: usage
-  }
+  return { summary, tokenUsage: usage }
 }
+
+export { generateMeetingSummary, meetingSummarySchema }

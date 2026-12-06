@@ -100,7 +100,7 @@ type _Timed<T extends { turnIndex: number }> = Omit<T, 'turnIndex'> & {
   timestampSec: number
 }
 
-type _SectionNotes = MeetingTranscriptSection & {
+type MeetingSectionNotes = MeetingTranscriptSection & {
   summary: string
   actionItems: _Timed<z.infer<typeof _actionItemSchema>>[]
   decisions: _Timed<z.infer<typeof _decisionSchema>>[]
@@ -184,7 +184,7 @@ function _withTimestamp<T extends { turnIndex: number }>(
 function _mergeSectionNotes(
   sections: _SectionWithTurns[],
   notes: _SectionNotesOutput[]
-): _SectionNotes[] {
+): MeetingSectionNotes[] {
   if (notes.length !== sections.length) {
     throw new Error(
       `Got notes for ${notes.length} sections, expected ${sections.length}`
@@ -232,7 +232,7 @@ async function generateMeetingSectionNotes({
   sections: _SectionWithTurns[]
   meetingTitle?: string
 }): Promise<{
-  sections: _SectionNotes[]
+  sections: MeetingSectionNotes[]
   tokenUsage: LanguageModelUsage
 }> {
   if (sections.length === 0) {
@@ -256,3 +256,4 @@ async function generateMeetingSectionNotes({
 }
 
 export { generateMeetingSectionNotes }
+export type { MeetingSectionNotes }

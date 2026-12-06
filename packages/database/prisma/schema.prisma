@@ -106,9 +106,9 @@ model CalendarWatch {
 }
 
 model Meeting {
-  id                              String               @id @default(cuid())
+  id                              String                @id @default(cuid())
   userId                          String
-  user                            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Google Calendar event id (one instance of a recurring event). Unique per user.
   googleEventId                   String
   title                           String
@@ -136,14 +136,14 @@ model Meeting {
   baasCheckedAt                   DateTime?
   /// After the call: idle → importing → pending → processing → ready | failed
   /// (ADR 0013).
-  processingStatus                ProcessingStatus     @default(idle)
+  processingStatus                ProcessingStatus      @default(idle)
   /// Attempts of the current stage (import, then processing), capped at 7.
   /// Reset to 0 when each stage starts.
-  processingAttempts              Int                  @default(0)
+  processingAttempts              Int                   @default(0)
   /// Last import or processing failure reason; cleared on success.
   processingError                 String?
   /// Slug of the public share link. Set when a ready meeting is first shared.
-  shareSlug                       String?              @unique
+  shareSlug                       String?               @unique
   /// R2 key of the recording, copied from MeetingBaas by the import.
   recordingR2Key                  String?
   /// R2 key of the transcript, copied from MeetingBaas by the import.
@@ -163,7 +163,8 @@ model Meeting {
   /// regenerate it.
   summary                         String?
   /// Step marker: action items were extracted. Ready needs this, summary,
-  /// transcriptTurnsIngestedAt and transcriptEmbeddingsExtractedAt.
+  /// transcriptTurnsIngestedAt, transcriptSectionsExtractedAt and
+  /// transcriptEmbeddingsExtractedAt.
   actionItemsExtractedAt          DateTime?
   /// Step marker: chat messages were stored. Best effort, not needed for ready.
   chatMessagesIngestedAt          DateTime?
@@ -171,6 +172,9 @@ model Meeting {
   transcriptEmbeddingsExtractedAt DateTime?
   /// Step marker: transcript turns were stored (ADR 0014).
   transcriptTurnsIngestedAt       DateTime?
+  /// Step marker: sections were stored with their action items, decisions and
+  /// open questions (ADR 0016).
+  transcriptSectionsExtractedAt   DateTime?
   /// Lease of whoever is working on the meeting: dispatch (2 min while
   /// createBot runs), or the import or processing worker. Also the "not before"
   /// time of a scheduled retry. Null or in the past means free.
@@ -183,12 +187,15 @@ model Meeting {
   actionItems                     ActionItem[]
   transcriptChunks                TranscriptChunk[]
   transcriptTurns                 TranscriptTurn[]
+  sections                        MeetingSection[]
+  decisions                       MeetingDecision[]
+  openQuestions                   MeetingOpenQuestion[]
   participants                    MeetingParticipant[]
   chatMessages                    MeetingChatMessage[]
-  createdAt                       DateTime             @default(now())
+  createdAt                       DateTime              @default(now())
   /// Bumped by any write to the meeting. Not a bot status signal: use
   /// baasStatusUpdatedAt.
-  updatedAt                       DateTime             @updatedAt
+  updatedAt                       DateTime              @updatedAt
 
   @@unique([googleEventId, userId])
   @@index([userId])
@@ -261,6 +268,9 @@ model ActionItem {
   id           String   @id @default(cuid())
   meetingId    String
   meeting      Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  /// Person responsible, as named in the transcript. Null when unclear, and
+  /// for items from the whole-transcript action items step.
+  owner        String?
   text         String
   timestampSec Int?
   completed    Boolean  @default(false)
@@ -307,4 +317,67 @@ model TranscriptTurn {
 
   @@unique([meetingId, turnIndex])
   @@map("transcript_turn")
+}
+
+/// The section's main activity, as `@repo/ai` classifies it.
+enum MeetingSectionType {
+  discussion
+  decision
+  planning
+  status_update
+  presentation
+  q_and_a
+  small_talk
+}
+
+/// A topical section of the transcript with its summary, written once by
+/// processing (ADR 0016).
+model MeetingSection {
+  id             String             @id @default(cuid())
+  meetingId      String
+  meeting        Meeting            @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  /// 0-based position in the meeting.
+  sectionIndex   Int
+  /// TranscriptTurn.turnIndex of the section's first turn.
+  startTurnIndex Int
+  /// TranscriptTurn.turnIndex of the section's last turn, inclusive.
+  endTurnIndex   Int
+  title          String
+  /// One sentence on what happened or was concluded.
+  gist           String
+  type           MeetingSectionType
+  summary        String
+  createdAt      DateTime           @default(now())
+
+  @@unique([meetingId, sectionIndex])
+  @@map("meeting_section")
+}
+
+/// A decision made in the meeting, written once by processing (ADR 0016).
+model MeetingDecision {
+  id           String   @id @default(cuid())
+  meetingId    String
+  meeting      Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  text         String
+  /// Seconds from the start of the recording to the turn where it was made.
+  timestampSec Int
+  createdAt    DateTime @default(now())
+
+  @@index([meetingId])
+  @@map("meeting_decision")
+}
+
+/// A question or issue left unresolved in the meeting, written once by
+/// processing (ADR 0016).
+model MeetingOpenQuestion {
+  id           String   @id @default(cuid())
+  meetingId    String
+  meeting      Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  text         String
+  /// Seconds from the start of the recording to the turn where it was raised.
+  timestampSec Int
+  createdAt    DateTime @default(now())
+
+  @@index([meetingId])
+  @@map("meeting_open_question")
 }

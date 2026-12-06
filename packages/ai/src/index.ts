@@ -12,6 +12,7 @@ export {
   type MeetingAssistantContext,
   type MeetingAssistantUIMessage
 } from './agents/meeting-assistant-agent.js'
+export { generateMeetingSectionNotes } from './agents/section-notes-agent.js'
 export {
   generateMeetingSummary,
   meetingSummarySchema

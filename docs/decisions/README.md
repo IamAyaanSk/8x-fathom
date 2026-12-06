@@ -21,3 +21,4 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0013](0013-meeting-state-machine.md)       | Meeting state machine: atomic, forward-only, bounded | Accepted |
 | [0014](0014-transcript-turns.md)            | Transcripts stored as turns, without embeddings      | Accepted |
 | [0015](0015-transcript-sections.md)         | Transcript turns split into sections by one LLM call | Accepted |
+| [0016](0016-transcript-section-notes.md)    | Sections stored with notes written in one LLM call   | Accepted |

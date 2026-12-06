@@ -9,8 +9,8 @@ import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
 import { getErrorMessage } from '#src/error'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingEmbeddings } from '#src/process-pending-meetings/ingest-embeddings'
+import { ingestMeetingTranscriptSections } from '#src/process-pending-meetings/ingest-transcript-sections'
 import { ingestMeetingTranscriptTurns } from '#src/process-pending-meetings/ingest-transcript-turns'
-import { runTranscriptSectionsStep } from '#src/process-pending-meetings/run-transcript-sections-step'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
 import {
   extendMeetingProcessingLease,
@@ -50,7 +50,13 @@ async function _runSummaryStep({
   }
 }
 
-/** Returns the error message, or null on success. */
+/**
+ * Returns the error message, or null on success.
+ *
+ * @deprecated Duplicates the action items stored by
+ * `ingestMeetingTranscriptSections` (ADR 0016). Remove before merging, with
+ * `actionItemsExtractedAt` in the ready condition.
+ */
 async function _runActionItemsStep({
   meetingId,
   meetingTitle,
@@ -194,12 +200,12 @@ export async function processMeeting(
 
   const errors = turnsError ? [turnsError] : []
 
-  // Held in memory for the next pipeline step. Without stored turns, the
-  // turns error is already recorded. No marker yet, so it runs every attempt.
+  // Sections need the stored turns. Without them, the turns error is
+  // already recorded.
   if (!turnsError) {
-    const sectionsResult = await runTranscriptSectionsStep(meetingId)
-    if (!sectionsResult.ok) {
-      errors.push(sectionsResult.error)
+    const sectionsError = await ingestMeetingTranscriptSections(meetingId)
+    if (sectionsError) {
+      errors.push(sectionsError)
     }
   }
 
@@ -215,8 +221,7 @@ export async function processMeeting(
     errors.push(embeddingsError)
   }
 
-  // A failed step without a marker (sections) must still keep the meeting
-  // from ready. Steps with a marker only fail while it is unset.
+  // Any step error keeps the meeting from ready, even with every marker set.
   if (errors.length === 0) {
     const finished = await prisma.meeting.updateMany({
       where: {
@@ -225,6 +230,7 @@ export async function processMeeting(
         summary: { not: null },
         actionItemsExtractedAt: { not: null },
         transcriptTurnsIngestedAt: { not: null },
+        transcriptSectionsExtractedAt: { not: null },
         transcriptEmbeddingsExtractedAt: { not: null }
       },
       data: {

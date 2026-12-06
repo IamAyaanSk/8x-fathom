@@ -1,22 +1,11 @@
-import {
-  formatMeetingActionItemText,
-  generateMeetingActionItems
-} from '@repo/ai'
 import { prisma } from '@repo/db'
-import { formatMeetingBaasTranscriptForAgent } from '@repo/shared-utils/meeting'
 
-import { getErrorMessage } from '#src/error'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingSummary } from '#src/process-pending-meetings/ingest-meeting-summary'
 import { ingestMeetingSectionEmbeddings } from '#src/process-pending-meetings/ingest-section-embeddings'
 import { ingestMeetingTranscriptSections } from '#src/process-pending-meetings/ingest-transcript-sections'
 import { ingestMeetingTranscriptTurns } from '#src/process-pending-meetings/ingest-transcript-turns'
-import { getR2ObjectUtf8 } from '#src/r2-storage'
-import {
-  extendMeetingProcessingLease,
-  failMeetingProcessing,
-  scheduleMeetingRetry
-} from '#src/utils'
+import { extendMeetingProcessingLease, scheduleMeetingRetry } from '#src/utils'
 
 async function _isStillProcessing(meetingId: string): Promise<boolean> {
   const meeting = await prisma.meeting.findUnique({
@@ -69,7 +58,6 @@ export async function processMeeting(
     }
   }
 
-  // After the action items step, so the summary gets its items too.
   if (hasSections) {
     const summaryError = await ingestMeetingSummary(meetingId)
     if (summaryError) {
@@ -84,7 +72,6 @@ export async function processMeeting(
         id: meetingId,
         processingStatus: 'processing',
         summary: { not: null },
-        actionItemsExtractedAt: { not: null },
         transcriptTurnsIngestedAt: { not: null },
         transcriptSectionsExtractedAt: { not: null },
         sectionEmbeddingsExtractedAt: { not: null }

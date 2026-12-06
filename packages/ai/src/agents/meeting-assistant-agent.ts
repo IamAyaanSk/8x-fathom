@@ -1,16 +1,12 @@
-import {
-  ToolLoopAgent,
-  stepCountIs,
-  type InferUITools,
-  type UIMessage
-} from 'ai'
+import type { MeetingAssistantUITools } from '@repo/shared-validations/meeting-assistant'
+import { ToolLoopAgent, stepCountIs, type UIMessage } from 'ai'
 
 import { llmModel } from '../model.js'
 import {
-  createMeetingRagTools,
-  type MeetingRagSearchDeps,
-  type MeetingRagTools
-} from '../tools/meeting-rag-tools.js'
+  createMeetingAssistantTools,
+  type MeetingAssistantToolDeps,
+  type MeetingAssistantTools
+} from '../tools/meeting-assistant-tools.js'
 import {
   buildMeetingAssistantInstructions,
   type MeetingAssistantContext
@@ -19,30 +15,25 @@ import {
 type MeetingAssistantUIMessage = UIMessage<
   never,
   never,
-  InferUITools<MeetingRagTools>
+  MeetingAssistantUITools
 >
 
 function createMeetingAssistantAgent({
   context,
-  meetingTitle,
   deps
 }: {
   context: MeetingAssistantContext
-  meetingTitle: string
-  deps: MeetingRagSearchDeps
-}): ToolLoopAgent<never, MeetingRagTools> {
-  const tools = createMeetingRagTools(deps)
-
+  deps: MeetingAssistantToolDeps
+}): ToolLoopAgent<never, MeetingAssistantTools> {
   return new ToolLoopAgent({
     id: 'ask-8x-fathom',
     model: llmModel,
     instructions: buildMeetingAssistantInstructions({
       context,
-      meetingTitle
+      today: new Date().toISOString().slice(0, 10)
     }),
-    tools,
-    activeTools: ['searchAllMeetBase'],
-    stopWhen: stepCountIs(5)
+    tools: createMeetingAssistantTools(deps),
+    stopWhen: stepCountIs(6)
   })
 }
 

@@ -35,15 +35,3 @@ export {
   embeddingToPgVectorLiteral
 } from './embeddings.js'
 export { embeddingModel, llmModel } from './model.js'
-export {
-  createMeetingRagTools,
-  DEFAULT_TOP_K,
-  MAX_TOP_K,
-  meetingRagSearchInputSchema,
-  meetingRagSearchResultSchema,
-  meetingRagSnippetSchema,
-  type MeetingRagSearchDeps,
-  type MeetingRagSearchInput,
-  type MeetingRagSearchResult,
-  type MeetingRagTools
-} from './tools/meeting-rag-tools.js'

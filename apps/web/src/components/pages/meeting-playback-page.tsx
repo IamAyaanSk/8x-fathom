@@ -269,7 +269,10 @@ function MeetingPlaybackPage({
                         Ask Fathom about your calls
                       </h3>
                     </div>
-                    <MeetingAskFathomPanel disabledReason={askDisabledReason} />
+                    <MeetingAskFathomPanel
+                      disabledReason={askDisabledReason}
+                      playback={{ meetingId, onSeek: handleSeek }}
+                    />
                   </div>
                 </div>
               </TabsContent>
@@ -307,7 +310,10 @@ function MeetingPlaybackPage({
                     Ask Fathom about your calls
                   </h3>
                 </div>
-                <MeetingAskFathomPanel disabledReason={askDisabledReason} />
+                <MeetingAskFathomPanel
+                  disabledReason={askDisabledReason}
+                  playback={{ meetingId, onSeek: handleSeek }}
+                />
               </div>
             </div>
           )}

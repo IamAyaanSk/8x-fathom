@@ -1,13 +1,13 @@
 import { Chat } from '@ai-sdk/react'
 import type { PostMeetingAssistantRequestBody } from '@repo/api-contract/v1/meeting/assistant'
 import type { MeetingAssistantUITools } from '@repo/shared-validations/meeting-assistant'
-import { DefaultChatTransport, type UIMessage } from 'ai'
+import { DefaultChatTransport, type UIDataTypes, type UIMessage } from 'ai'
 
 const _MEETING_ASSISTANT_API = '/api/v1/meetings/assistant'
 
 type MeetingAssistantUIMessage = UIMessage<
-  never,
-  never,
+  unknown,
+  UIDataTypes,
   MeetingAssistantUITools
 >
 

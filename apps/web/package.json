@@ -39,7 +39,7 @@
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-markdown": "catalog:",
+    "streamdown": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

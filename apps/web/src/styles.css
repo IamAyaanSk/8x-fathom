@@ -1,0 +1,4 @@
+@import '@repo/ui-web/globals.css';
+
+/* Streamdown ships Tailwind classes in its bundle. */
+@source '../node_modules/streamdown/dist/*.js';

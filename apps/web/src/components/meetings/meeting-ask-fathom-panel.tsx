@@ -31,8 +31,8 @@ import {
   Users
 } from 'lucide-react'
 import { useState } from 'react'
-import ReactMarkdown from 'react-markdown'
 
+import { MeetingMarkdown } from '#components/meetings/meeting-markdown'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import {
   MEETING_ASSISTANT_API,
@@ -114,56 +114,7 @@ function AssistantMessage({ message }: { message: MeetingAssistantUIMessage }) {
             return (
               <Bubble key={index} variant="muted">
                 <BubbleContent>
-                  <ReactMarkdown
-                    components={{
-                      a: ({ href, children }) => (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-foreground underline decoration-dotted underline-offset-4"
-                        >
-                          {children}
-                        </a>
-                      ),
-                      code: ({ className, children, ...props }) => (
-                        <code
-                          className={cn(
-                            'bg-muted rounded px-1.5 py-0.5 font-mono text-[0.85em]',
-                            className
-                          )}
-                          {...props}
-                        >
-                          {children}
-                        </code>
-                      ),
-                      pre: ({ children }) => (
-                        <pre className="bg-muted my-3 overflow-x-auto rounded-lg p-3 text-xs">
-                          {children}
-                        </pre>
-                      ),
-                      p: ({ children }) => (
-                        <p className="mb-3 last:mb-0">{children}</p>
-                      ),
-                      ul: ({ children }) => (
-                        <ul className="mb-3 list-disc space-y-1 pl-5 last:mb-0">
-                          {children}
-                        </ul>
-                      ),
-                      ol: ({ children }) => (
-                        <ol className="mb-3 list-decimal space-y-1 pl-5 last:mb-0">
-                          {children}
-                        </ol>
-                      ),
-                      blockquote: ({ children }) => (
-                        <blockquote className="border-border text-muted-foreground mb-3 border-l-2 pl-3 last:mb-0">
-                          {children}
-                        </blockquote>
-                      )
-                    }}
-                  >
-                    {part.text}
-                  </ReactMarkdown>
+                  <MeetingMarkdown>{part.text}</MeetingMarkdown>
                 </BubbleContent>
               </Bubble>
             )

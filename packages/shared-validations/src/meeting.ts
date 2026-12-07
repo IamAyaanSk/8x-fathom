@@ -117,6 +117,21 @@ export const meetingFailureReasonSchema = z.enum(MEETING_FAILURE_REASON)
 // 2. Meeting Domain Entities
 // ============================================================================
 
+/** A section's main activity. Mirrors the Prisma `MeetingSectionType` enum. */
+export const MEETING_SECTION_TYPES = [
+  'discussion',
+  'decision',
+  'planning',
+  'status_update',
+  'presentation',
+  'q_and_a',
+  'small_talk'
+] as const
+
+export const meetingSectionTypeSchema = z.enum(MEETING_SECTION_TYPES)
+
+export type MeetingSectionType = z.infer<typeof meetingSectionTypeSchema>
+
 export const meetingActionItemSchema = z.object({
   id: z.string(),
   text: z.string(),

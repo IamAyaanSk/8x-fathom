@@ -1,6 +1,6 @@
 # AGENTS.md
 
-8x Fathom: an AI meeting notetaker. Calendar-driven bots record meetings; the app serves playback, AI summaries, action items and RAG Q&A. pnpm + Turborepo monorepo: `apps/{web,server,worker}`, shared `packages/*`.
+8x Fathom: an AI meeting notetaker. Calendar-driven bots record meetings; the app serves playback, AI summaries, action items and a Q&A assistant over the notes and transcripts. pnpm + Turborepo monorepo: `apps/{web,server,worker}`, shared `packages/*`.
 
 ## Read on demand
 

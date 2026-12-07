@@ -42,7 +42,7 @@ type MeetingNotesPanelProps = {
   onSeek: (timestampSec: number) => void
 }
 
-function _NotesBlock({
+function NotesBlock({
   icon,
   title,
   count,
@@ -67,7 +67,7 @@ function _NotesBlock({
   )
 }
 
-function _TimedNoteList({
+function TimedNoteList({
   items,
   sections,
   marker,
@@ -113,7 +113,7 @@ function _TimedNoteList({
   )
 }
 
-function _ChapterList({
+function ChapterList({
   sections,
   currentTimeSec,
   onSeek
@@ -238,27 +238,27 @@ function MeetingNotesPanel({
       </div>
 
       {meeting.decisions.length > 0 ? (
-        <_NotesBlock
+        <NotesBlock
           icon={<Milestone aria-hidden className="size-3.5" />}
           title="Decisions"
           count={meeting.decisions.length}
         >
-          <_TimedNoteList
+          <TimedNoteList
             items={meeting.decisions}
             sections={meeting.sections}
             marker={<span className="bg-primary size-1.5 rounded-full" />}
             onSeek={onSeek}
           />
-        </_NotesBlock>
+        </NotesBlock>
       ) : null}
 
       {meeting.openQuestions.length > 0 ? (
-        <_NotesBlock
+        <NotesBlock
           icon={<CircleHelp aria-hidden className="size-3.5" />}
           title="Open questions"
           count={meeting.openQuestions.length}
         >
-          <_TimedNoteList
+          <TimedNoteList
             items={meeting.openQuestions}
             sections={meeting.sections}
             marker={
@@ -266,11 +266,11 @@ function MeetingNotesPanel({
             }
             onSeek={onSeek}
           />
-        </_NotesBlock>
+        </NotesBlock>
       ) : null}
 
       {meeting.actionItems.length > 0 ? (
-        <_NotesBlock
+        <NotesBlock
           icon={<ListChecks aria-hidden className="size-3.5" />}
           title="Action items"
           count={meeting.actionItems.length}
@@ -280,21 +280,21 @@ function MeetingNotesPanel({
             meetingId={meetingId}
             onSeek={onSeek}
           />
-        </_NotesBlock>
+        </NotesBlock>
       ) : null}
 
       {meeting.sections.length > 0 ? (
-        <_NotesBlock
+        <NotesBlock
           icon={<ListTree aria-hidden className="size-3.5" />}
           title="Chapters"
           count={meeting.sections.length}
         >
-          <_ChapterList
+          <ChapterList
             sections={meeting.sections}
             currentTimeSec={currentTimeSec}
             onSeek={onSeek}
           />
-        </_NotesBlock>
+        </NotesBlock>
       ) : null}
     </div>
   )

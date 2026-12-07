@@ -14,7 +14,7 @@ type MeetingActionItemListProps = {
   onSeek: (timestampSec: number) => void
 }
 
-function _OwnerChip({ owner }: { owner: string }) {
+function OwnerChip({ owner }: { owner: string }) {
   return (
     <span className="bg-secondary text-secondary-foreground inline-flex max-w-40 items-center gap-1.5 rounded-full py-0.5 pr-2 pl-0.5 text-[11px] font-medium">
       <span
@@ -99,9 +99,7 @@ function MeetingActionItemList({
               </p>
               {item.owner != null || item.timestampSec != null ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  {item.owner != null ? (
-                    <_OwnerChip owner={item.owner} />
-                  ) : null}
+                  {item.owner != null ? <OwnerChip owner={item.owner} /> : null}
                   {item.timestampSec != null ? (
                     <MeetingTimestampLink
                       timestampSec={item.timestampSec}

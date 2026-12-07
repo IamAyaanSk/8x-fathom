@@ -305,14 +305,18 @@ async function main() {
           "id", "userId", "googleEventId", "title", "startTime", "endTime", "meetingUrl", "htmlLink",
           "baasBotId", "baasStatus", "processingStatus", "shareSlug", "recordingR2Key", "transcriptR2Key",
           "chatMessagesR2Key", "baasSignedArtifactUrls", "artifactsImportedAt", "recordingStartedAt",
-          "summary", "actionItemsExtractedAt", "chatMessagesIngestedAt", "transcriptEmbeddingsExtractedAt",
+          "summary", "summaryTemplate", "chatMessagesIngestedAt", "transcriptTurnsIngestedAt",
+          "transcriptSectionsExtractedAt", "sectionEmbeddingsExtractedAt", "baasStatusCode",
+          "processingAttempts", "processingError",
           "processingLeaseExpiresAt", "baasStatusUpdatedAt", "createdAt", "updatedAt"
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8,
           $9, $10, $11, $12, $13, $14,
           $15, $16, $17, $18,
           $19, $20, $21, $22,
-          $23, $24, NOW(), NOW()
+          $23, $24, $25,
+          $26, $27,
+          $28, $29, NOW(), NOW()
         )`,
         [
           targetMeetingId,
@@ -336,9 +340,18 @@ async function main() {
           sourceMeeting.artifactsImportedAt,
           recordingStartedAt,
           sourceMeeting.summary,
-          sourceMeeting.actionItemsExtractedAt,
+          sourceMeeting.summaryTemplate,
           sourceMeeting.chatMessagesIngestedAt,
-          sourceMeeting.transcriptEmbeddingsExtractedAt,
+          sourceMeeting.transcriptTurnsIngestedAt,
+          sourceMeeting.transcriptSectionsExtractedAt,
+          sourceMeeting.sectionEmbeddingsExtractedAt,
+          // baasStatusCode explains the source's baasStatus: drop it when
+          // the live call replaces that status.
+          baasStatus === sourceMeeting.baasStatus
+            ? sourceMeeting.baasStatusCode
+            : null,
+          sourceMeeting.processingAttempts,
+          sourceMeeting.processingError,
           null,
           baasStatus === null ? null : now
         ]
@@ -416,11 +429,12 @@ async function main() {
       )
       for (const a of actionItemsRes.rows) {
         await targetPool.query(
-          `INSERT INTO action_item ("id", "meetingId", "text", "timestampSec", "completed", "createdAt", "updatedAt")
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          `INSERT INTO action_item ("id", "meetingId", "owner", "text", "timestampSec", "completed", "createdAt", "updatedAt")
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
           [
             randomUUID(),
             targetMeetingId,
+            a.owner,
             a.text,
             a.timestampSec,
             a.completed,
@@ -452,38 +466,85 @@ async function main() {
         )
       }
 
-      // 5f. Clone Transcript Chunks with pgvector embeddings
-      const chunksRes = await sourcePool.query(
-        `SELECT id, "startSec", "endSec", speaker, text, embedding::text AS embedding_text
-         FROM transcript_chunk
+      // 5f. Clone Transcript Turns
+      const turnsRes = await sourcePool.query(
+        `SELECT * FROM transcript_turn WHERE "meetingId" = $1`,
+        [sourceMeeting.id]
+      )
+      for (const t of turnsRes.rows) {
+        await targetPool.query(
+          `INSERT INTO transcript_turn ("id", "meetingId", "turnIndex", "startSec", "endSec", "speaker", "text", "metadata", "createdAt")
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            randomUUID(),
+            targetMeetingId,
+            t.turnIndex,
+            t.startSec,
+            t.endSec,
+            t.speaker,
+            t.text,
+            JSON.stringify(t.metadata),
+            t.createdAt
+          ]
+        )
+      }
+
+      // 5g. Clone Sections with their pgvector embeddings
+      const sectionsRes = await sourcePool.query(
+        `SELECT "sectionIndex", "startTurnIndex", "endTurnIndex", title, gist, type, summary,
+                embedding::text AS embedding_text, "createdAt"
+         FROM meeting_section
          WHERE "meetingId" = $1`,
         [sourceMeeting.id]
       )
+      for (const section of sectionsRes.rows) {
+        await targetPool.query(
+          `INSERT INTO meeting_section ("id", "meetingId", "sectionIndex", "startTurnIndex", "endTurnIndex", "title", "gist", "type", "summary", "embedding", "createdAt")
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::vector, $11)`,
+          [
+            randomUUID(),
+            targetMeetingId,
+            section.sectionIndex,
+            section.startTurnIndex,
+            section.endTurnIndex,
+            section.title,
+            section.gist,
+            section.type,
+            section.summary,
+            section.embedding_text,
+            section.createdAt
+          ]
+        )
+      }
 
-      for (const chunk of chunksRes.rows) {
-        if (chunk.embedding_text) {
-          await targetPool.query(
-            `INSERT INTO transcript_chunk ("id", "meetingId", "startSec", "endSec", "speaker", "text", "embedding", "createdAt")
-             VALUES ($1, $2, $3, $4, $5, $6, $7::vector, NOW())`,
-            [
-              randomUUID(),
-              targetMeetingId,
-              chunk.startSec,
-              chunk.endSec,
-              chunk.speaker,
-              chunk.text,
-              chunk.embedding_text
-            ]
-          )
-        } else {
-          console.warn(
-            `Warning: Chunk ${chunk.id} has no embedding. Skipped vector insertion.`
-          )
-        }
+      // 5h. Clone Decisions
+      const decisionsRes = await sourcePool.query(
+        `SELECT * FROM meeting_decision WHERE "meetingId" = $1`,
+        [sourceMeeting.id]
+      )
+      for (const d of decisionsRes.rows) {
+        await targetPool.query(
+          `INSERT INTO meeting_decision ("id", "meetingId", "text", "timestampSec", "createdAt")
+           VALUES ($1, $2, $3, $4, $5)`,
+          [randomUUID(), targetMeetingId, d.text, d.timestampSec, d.createdAt]
+        )
+      }
+
+      // 5i. Clone Open Questions
+      const openQuestionsRes = await sourcePool.query(
+        `SELECT * FROM meeting_open_question WHERE "meetingId" = $1`,
+        [sourceMeeting.id]
+      )
+      for (const q of openQuestionsRes.rows) {
+        await targetPool.query(
+          `INSERT INTO meeting_open_question ("id", "meetingId", "text", "timestampSec", "createdAt")
+           VALUES ($1, $2, $3, $4, $5)`,
+          [randomUUID(), targetMeetingId, q.text, q.timestampSec, q.createdAt]
+        )
       }
 
       console.log(
-        `Copied ${participantsRes.rows.length} participants, ${highlightsRes.rows.length} highlights, ${scratchpadRes.rows.length} notes, ${actionItemsRes.rows.length} action items, ${chunksRes.rows.length} vector chunks.`
+        `Copied ${participantsRes.rows.length} participants, ${highlightsRes.rows.length} highlights, ${scratchpadRes.rows.length} notes, ${actionItemsRes.rows.length} action items, ${turnsRes.rows.length} transcript turns, ${sectionsRes.rows.length} sections, ${decisionsRes.rows.length} decisions, ${openQuestionsRes.rows.length} open questions.`
       )
     }
 
@@ -513,13 +574,13 @@ async function main() {
               "id", "userId", "googleEventId", "title", "startTime", "endTime", "meetingUrl", "htmlLink",
               "baasBotId", "baasStatus", "processingStatus", "shareSlug", "recordingR2Key", "transcriptR2Key",
               "chatMessagesR2Key", "baasSignedArtifactUrls", "artifactsImportedAt", "recordingStartedAt",
-              "summary", "actionItemsExtractedAt", "chatMessagesIngestedAt", "transcriptEmbeddingsExtractedAt",
+              "summary", "chatMessagesIngestedAt",
               "processingLeaseExpiresAt", "createdAt", "updatedAt"
             ) VALUES (
               $1, $2, $3, $4, $5, $6, $7, $8,
               NULL, NULL, 'idle', NULL, NULL, NULL,
               NULL, NULL, NULL, NULL,
-              NULL, NULL, NULL, NULL,
+              NULL, NULL,
               NULL, NOW(), NOW()
             )`,
             [

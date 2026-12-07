@@ -129,7 +129,6 @@ function MeetingSharePage({ shareSlug }: MeetingSharePageProps) {
                 meeting={meeting}
                 canRecreateSummary={false}
                 readOnly
-                onSeek={handleSeek}
               />
             </TabsContent>
 

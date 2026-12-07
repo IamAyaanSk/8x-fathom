@@ -28,6 +28,7 @@ import { MeetingLivePage } from '#components/meetings/meeting-live-page'
 import { MeetingSummaryPanel } from '#components/meetings/meeting-summary-panel'
 import { MeetingTranscriptPanel } from '#components/meetings/meeting-transcript-panel'
 import { MeetingVideoPlayer } from '#components/meetings/meeting-video-player'
+import { useAskFathomDisabledReason } from '#hooks/use-ask-fathom-disabled-reason'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import { useNow } from '#hooks/use-now'
 import { formatMeetingDetailDate } from '#lib/format-meeting-detail-date'
@@ -37,24 +38,9 @@ type MeetingPlaybackPageProps = {
   meetingId: string
 }
 
-function _getAskFathomDisabledReason({
-  isDemo,
-  isReady
-}: {
-  isDemo: boolean
-  isReady: boolean
-}): string | undefined {
-  if (isDemo) {
-    return 'Fathom AI is unavailable for the demo account. Sign in with Google for complete access.'
-  }
-  if (!isReady) {
-    return 'Ask Fathom is available after this call is processed.'
-  }
-  return undefined
-}
-
 function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
   const isDemo = useIsDemoUser()
+  const askDisabledReason = useAskFathomDisabledReason()
   const { data, isPending, isError, refetch } = useMeetingDetailQuery(meetingId)
   const enableShare = usePostMeetingShareEnableMutation()
   const nowMs = useNow(1000)
@@ -269,12 +255,7 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                         Ask Fathom about your calls
                       </h3>
                     </div>
-                    <MeetingAskFathomPanel
-                      disabledReason={_getAskFathomDisabledReason({
-                        isDemo,
-                        isReady
-                      })}
-                    />
+                    <MeetingAskFathomPanel disabledReason={askDisabledReason} />
                   </div>
                 </div>
               </TabsContent>
@@ -303,13 +284,7 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                     Ask Fathom about your calls
                   </h3>
                 </div>
-                <MeetingAskFathomPanel
-                  disabledReason={
-                    isDemo
-                      ? 'Fathom AI is unavailable for the demo account. Sign in with Google for complete access.'
-                      : 'Ask Fathom is not available because this call could not be processed.'
-                  }
-                />
+                <MeetingAskFathomPanel disabledReason={askDisabledReason} />
               </div>
             </div>
           )}

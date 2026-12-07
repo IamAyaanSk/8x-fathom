@@ -1,12 +1,10 @@
+import type { SummaryTemplateId } from '@repo/shared-validations/summary'
 import { generateText, type LanguageModelUsage } from 'ai'
 import { z } from 'zod/v4'
 
 import { llmModel } from '../model.js'
 import type { MeetingSectionNotes } from './section-notes-agent.js'
-import {
-  buildMeetingSummarySystemPrompt,
-  type SummaryTemplateId
-} from './summary-templates.js'
+import { buildMeetingSummarySystemPrompt } from './summary-templates.js'
 
 const meetingSummarySchema = z.object({
   summary: z
@@ -51,7 +49,7 @@ function _buildPrompt(input: MeetingSummaryInput): string {
     ['<sections>', ...sections, '</sections>'].join('\n'),
     _formatList(
       'action_items',
-      // No owner prefix when unknown: deprecated items carry it in the text.
+      // No owner prefix when the transcript names no owner.
       input.actionItems.map((item) =>
         item.owner ? `- ${item.owner}: ${item.text}` : `- ${item.text}`
       )
@@ -93,4 +91,4 @@ async function generateMeetingSummary(input: MeetingSummaryInput): Promise<{
   return { summary, tokenUsage: usage }
 }
 
-export { generateMeetingSummary, meetingSummarySchema }
+export { generateMeetingSummary }

@@ -21,8 +21,6 @@ async function ingestMeetingSummary(meetingId: string): Promise<string | null> {
           orderBy: { sectionIndex: 'asc' },
           select: { title: true, gist: true, type: true, summary: true }
         },
-        // Until the deprecated whole-transcript step is removed, these
-        // include its items too, mostly rewording the section ones.
         actionItems: {
           orderBy: { timestampSec: 'asc' },
           select: { owner: true, text: true }

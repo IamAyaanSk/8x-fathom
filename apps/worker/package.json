@@ -1,7 +1,7 @@
 {
   "name": "worker",
   "version": "1.0.0",
-  "description": "Meeting dispatch scheduler",
+  "description": "Cron worker: bot dispatch, status reconcile, artifact import and AI processing",
   "keywords": [],
   "license": "ISC",
   "author": "",

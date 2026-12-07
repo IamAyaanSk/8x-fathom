@@ -15,15 +15,10 @@ import { type ComponentProps, useEffect, useState } from 'react'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 
 type CalendarSyncButtonProps = {
-  variant?: ComponentProps<typeof Button>['variant']
   size?: ComponentProps<typeof Button>['size']
   className?: string
-  showText?: boolean
-  label?: string
-  onSynced?: (syncedCount: number) => void
   iconOnly?: boolean
   showSyncedTime?: boolean
-  syncedTimePosition?: 'left' | 'right'
 }
 
 function formatSyncedLabel(
@@ -95,15 +90,10 @@ function formatSyncedTooltip(
 }
 
 function CalendarSyncButton({
-  variant,
   size,
   className,
-  showText = true,
-  label = 'Sync now',
-  onSynced,
   iconOnly = false,
-  showSyncedTime = false,
-  syncedTimePosition = 'right'
+  showSyncedTime = false
 }: CalendarSyncButtonProps) {
   const isDemo = useIsDemoUser()
   const queryClient = useQueryClient()
@@ -141,9 +131,6 @@ function CalendarSyncButton({
           }
         )
       }
-      if (response.success && onSynced) {
-        onSynced(response.data.syncedCount)
-      }
     }
   })
 
@@ -155,11 +142,9 @@ function CalendarSyncButton({
       ? 'Connect Google Calendar to sync your events.'
       : undefined
 
-  const syncLabel = isPending ? 'Syncing…' : label
+  const syncLabel = isPending ? 'Syncing…' : 'Sync now'
 
-  const resolvedVariant = iconOnly
-    ? (variant ?? 'ghost')
-    : (variant ?? 'outline')
+  const resolvedVariant = iconOnly ? 'ghost' : 'outline'
   const resolvedSize = iconOnly ? (size ?? 'icon-sm') : (size ?? 'sm')
 
   const buttonElement = (
@@ -186,7 +171,7 @@ function CalendarSyncButton({
           isPending && 'animate-spin text-foreground'
         )}
       />
-      {!iconOnly && showText ? (
+      {!iconOnly ? (
         <span>{syncLabel}</span>
       ) : (
         <span className="sr-only">Sync calendar</span>
@@ -225,17 +210,8 @@ function CalendarSyncButton({
 
     return (
       <div className="flex items-center">
-        {syncedTimePosition === 'left' ? (
-          <>
-            {syncedTextElement}
-            {tooltipButton}
-          </>
-        ) : (
-          <>
-            {tooltipButton}
-            {syncedTextElement}
-          </>
-        )}
+        {tooltipButton}
+        {syncedTextElement}
       </div>
     )
   }

@@ -71,7 +71,6 @@ export const CANONICAL_TABLE_ORDER: readonly string[] = [
   'highlight',
   'scratchpad_entry',
   'action_item',
-  'transcript_chunk',
   'transcript_turn',
   'meeting_section',
   'meeting_decision',
@@ -254,7 +253,7 @@ Examples:
   pnpm replicate-db --source-db "$PROD_DB" --target-db "$LOCAL_DB" --dry-run
   pnpm replicate-db --source-db "$PROD_DB" --target-db "$LOCAL_DB" -y
 
-  # Replicate only one user's meetings and vector chunks to target DB
+  # Replicate only one user's meetings and their data to target DB
   pnpm replicate-db --source-db "$PROD_DB" --target-db "$LOCAL_DB" --user "user@domain.com"
 
   # Sync updates without wiping existing target records
@@ -394,7 +393,6 @@ function buildTableWhereClause(
     case 'highlight':
     case 'scratchpad_entry':
     case 'action_item':
-    case 'transcript_chunk':
     case 'transcript_turn':
     case 'meeting_section':
     case 'meeting_decision':

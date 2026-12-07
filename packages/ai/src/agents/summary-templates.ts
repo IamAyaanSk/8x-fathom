@@ -1,9 +1,4 @@
-import {
-  summaryTemplateIdSchema,
-  type SummaryTemplateId
-} from '@repo/shared-validations/summary'
-
-export { summaryTemplateIdSchema, type SummaryTemplateId }
+import type { SummaryTemplateId } from '@repo/shared-validations/summary'
 
 type SummaryTemplateSection = {
   heading: string
@@ -452,27 +447,7 @@ const _SUMMARY_TEMPLATE_DEFINITIONS: Record<
   }
 }
 
-function _buildSummaryTemplateSectionHeadings(): Record<
-  SummaryTemplateId,
-  readonly string[]
-> {
-  const headings = {} as Record<SummaryTemplateId, readonly string[]>
-
-  for (const id of summaryTemplateIdSchema.options) {
-    headings[id] = _SUMMARY_TEMPLATE_DEFINITIONS[id].sections.map(
-      (section) => section.heading
-    )
-  }
-
-  return headings
-}
-
-export const summaryTemplateSectionHeadings =
-  _buildSummaryTemplateSectionHeadings()
-
-export function getSummaryTemplateSystemPrompt(
-  template: SummaryTemplateId
-): string {
+function _getSummaryTemplateSystemPrompt(template: SummaryTemplateId): string {
   const definition = _SUMMARY_TEMPLATE_DEFINITIONS[template]
   return `${_BASE_SUMMARY_SYSTEM_INSTRUCTIONS}\n\n${_formatTemplateDefinition(definition)}`
 }
@@ -484,7 +459,7 @@ export function buildMeetingSummarySystemPrompt({
   template: SummaryTemplateId
   additionalDirections?: string
 }): string {
-  const templatePrompt = getSummaryTemplateSystemPrompt(template)
+  const templatePrompt = _getSummaryTemplateSystemPrompt(template)
   const trimmedDirections = additionalDirections?.trim()
 
   if (!trimmedDirections) {

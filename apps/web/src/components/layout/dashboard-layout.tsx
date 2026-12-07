@@ -1,5 +1,4 @@
 import { useCalendarStatusQuery } from '@repo/api-client/v1/calendar/hooks'
-import { useMeetingsCompletedQuery } from '@repo/api-client/v1/meetings/hooks'
 import { Button } from '@repo/ui-web/components/button'
 import {
   SidebarInset,
@@ -13,6 +12,7 @@ import type { ReactNode } from 'react'
 import { AppSidebar } from '#components/layout/app-sidebar'
 import { CalendarSyncButton } from '#components/meetings/calendar-sync-button'
 import { MeetingAskFathomSheet } from '#components/meetings/meeting-ask-fathom-sheet'
+import { useAskFathomDisabledReason } from '#hooks/use-ask-fathom-disabled-reason'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import { isDemoUser } from '#lib/demo'
 
@@ -33,22 +33,7 @@ function DashboardHeader() {
   const { data: statusData } = useCalendarStatusQuery()
   const connected = statusData?.success === true && statusData.data.connected
 
-  const { data: completedData, isPending: completedPending } =
-    useMeetingsCompletedQuery({ enabled: connected === true || isDemo })
-
-  const past =
-    completedData?.success === true ? completedData.data.meetings : []
-  const hasReadyCalls = past.some((m) => m.uiPhase === 'ready')
-
-  const askDisabledReason = isDemo
-    ? 'Demo account: sign in with Google for complete access.'
-    : !connected
-      ? 'Connect your calendar first'
-      : completedPending
-        ? 'AI is available after calls load.'
-        : hasReadyCalls
-          ? undefined
-          : 'AI is available after at least one call is processed.'
+  const askDisabledReason = useAskFathomDisabledReason()
 
   const isMeetingDetail =
     location.pathname.startsWith('/meetings/') &&

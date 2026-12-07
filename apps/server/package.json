@@ -20,9 +20,6 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/openai": "catalog:",
-    "@aws-sdk/s3-request-presigner": "catalog:",
-    "@better-auth/prisma-adapter": "catalog:",
     "@repo/ai": "workspace:*",
     "@repo/api-contract": "workspace:*",
     "@repo/db": "workspace:*",
@@ -31,7 +28,6 @@
     "@repo/r2": "workspace:*",
     "@repo/shared-utils": "workspace:*",
     "@repo/shared-validations": "workspace:*",
-    "@types/luxon": "catalog:",
     "ai": "catalog:",
     "better-auth": "catalog:",
     "body-parser": "catalog:",
@@ -51,6 +47,7 @@
     "@types/cookie-parser": "catalog:",
     "@types/cors": "catalog:",
     "@types/express": "catalog:",
+    "@types/luxon": "catalog:",
     "@types/morgan": "catalog:",
     "@types/node": "catalog:",
     "rimraf": "catalog:",

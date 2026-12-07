@@ -1,6 +1,6 @@
 # 8x Fathom AI
 
-> An autonomous AI meeting notetaker and intelligence platform inspired by [fathom.ai](https://fathom.ai). Rebuilt with a modern full-stack architecture featuring calendar sync, automated bot dispatch, dual-worker artifact ingestion, pgvector semantic search, and streaming RAG intelligence.
+> An autonomous AI meeting notetaker and intelligence platform inspired by [fathom.ai](https://fathom.ai). Rebuilt with a modern full-stack architecture featuring calendar sync, automated bot dispatch, dual-worker artifact ingestion, an LLM pipeline that turns each transcript into section notes, and a streaming meeting assistant that answers from them.
 
 🎬 **[Watch the walkthrough here](https://drive.google.com/file/d/1OPYe6P-3xtpgyYdhIc26uHsqfqFXDr-S/view)**
 
@@ -19,7 +19,7 @@
 ## Features
 
 - **Google-Native Authentication**: Built on Better Auth with offline refresh tokens and incremental Google Calendar OAuth scope authorization.
-- **Real-Time Calendar Sync**: Google Calendar push notifications via webhooks + incremental `syncToken` synchronization + one-click manual "Sync Now".
+- **Real-Time Calendar Sync**: Google Calendar push notifications via webhooks + a rolling 2-day sync window + one-click manual "Sync Now".
 - **Zero-Click Bot Dispatch**: Automatic bot join for Google Meet prior to start time without manual triggering.
 - **Live Call Companion (Ongoing Call)**:
   - Real-time bot connection status indicators (`joining` ➔ `in_waiting_room` ➔ `in_call_recording` ➔ `transcribing` ➔ `completed`).
@@ -30,14 +30,15 @@
   - Cloudflare R2-hosted video streaming via secure presigned URLs.
   - Interactive transcript with speaker labels, timestamps, and bi-directional video seek synchronization.
 - **Automated AI Intelligence**:
-  - Executive meeting summary with structured topics.
-  - Action items extraction with direct timestamp links.
+  - The transcript is split into topical sections, and each gets notes: a summary, action items with their owner, decisions and open questions, each tied to the moment it was said.
+  - Meeting summary written from those notes.
+  - Action items with direct timestamp links.
   - Meeting participant and attendance breakdown.
-  - One-click summary regeneration.
-- **"Ask Fathom" RAG Assistant**:
+  - Summary recreation with another template (sales, 1:1, stand-up and more) and extra directions.
+- **"Ask Fathom" Meeting Assistant**:
   - AI chat interface with streaming responses powered by the Vercel AI SDK.
-  - Contextual retrieval using PostgreSQL `pgvector` cosine similarity over transcript chunks.
-  - Direct timestamped citations to referenced moments in the call.
+  - Answers across all your meetings with five tools: semantic search over section summaries (`pgvector`), full-text search over transcript turns, and reads of a meeting's summary, transcript turns and notes (action items, decisions, open questions, highlights, scratchpad).
+  - Names the meeting each answer comes from, with playback times like `3:42`.
 - **Public Meeting Sharing**: Generate unique, secure public share links (`/share/$shareSlug`) with read-only video playback, synchronized transcripts, and summaries.
 
 ---
@@ -63,7 +64,7 @@ Make sure your Google Calendar event has **Google Meet video conferencing** adde
 
 ## Architecture
 
-8x Fathom coordinates Google Calendar integration, automated bot orchestration via MeetingBaas, artifact streaming to Cloudflare R2, asynchronous background processing workers, and pgvector embeddings for retrieval-augmented generation (RAG).
+8x Fathom coordinates Google Calendar integration, automated bot orchestration via MeetingBaas, artifact streaming to Cloudflare R2, asynchronous background processing workers, an LLM notes pipeline, and a tool-using assistant over the stored notes and transcripts.
 
 ```mermaid
 flowchart TD
@@ -75,7 +76,7 @@ flowchart TD
 
     subgraph CoreBackend["Backend & Database"]
         Backend["⚡ Express 5 API (apps/server)<br/>• Better Auth (OAuth & Calendar Scopes)<br/>• Webhook Ingestion (Svix)<br/>• REST API & Streaming Chat"]
-        DB[("🐘 PostgreSQL (Neon + pgvector)<br/>• Meetings, Users, Sessions<br/>• Highlights, Scratchpads, Action Items<br/>• Transcript Chunks & Embeddings")]
+        DB[("🐘 PostgreSQL (Neon + pgvector)<br/>• Meetings, Users, Sessions<br/>• Highlights, Scratchpads, Action Items<br/>• Transcript Turns, Sections & Notes<br/>• Section Embeddings (pgvector)")]
     end
 
     subgraph Storage["Cloud Storage"]
@@ -85,11 +86,11 @@ flowchart TD
     subgraph Workers["Async Worker Pipeline (apps/worker)"]
         Scheduler["⏰ Dispatch Scheduler<br/>(FOR UPDATE SKIP LOCKED)"]
         IngestionWorker["📦 Ingestion Worker<br/>(Download Signed URLs ➔ Sync to R2)"]
-        SummaryWorker["🧠 AI Summary & Embeddings Worker<br/>(Vercel AI SDK + OpenAI / LM Studio)"]
+        SummaryWorker["🧠 AI Processing Worker<br/>(Vercel AI SDK + Workers AI / LM Studio)"]
     end
 
     subgraph FrontendApp["Frontend (apps/web)"]
-        WebUI["💻 React 19 + TanStack Web App<br/>• Live Ongoing Call & Scratchpad<br/>• Synced Video + Interactive Transcript<br/>• Ask Fathom RAG Chatbot<br/>• Public Share Pages"]
+        WebUI["💻 React 19 + TanStack Web App<br/>• Live Ongoing Call & Scratchpad<br/>• Synced Video + Interactive Transcript<br/>• Ask Fathom Assistant<br/>• Public Share Pages"]
     end
 
     %% Calendar Sync Flow
@@ -115,25 +116,25 @@ flowchart TD
 
     %% AI Processing
     SummaryWorker -->|"9. Fetch Transcripts"| R2
-    SummaryWorker -->|"10. Generate Summary, Action Items & Embeddings"| DB
+    SummaryWorker -->|"10. Store Turns, Section Notes, Embeddings & Summary"| DB
     SummaryWorker -->|"Set status: ready"| DB
 
-    %% User Interaction & RAG
-    FrontendApp <-->|"11. Playback & RAG Queries"| Backend
-    Backend -->|"Vector Similarity Search"| DB
+    %% User Interaction & Assistant
+    FrontendApp <-->|"11. Playback & Assistant Questions"| Backend
+    Backend -->|"Section Search (pgvector) & Turn Full-Text Search"| DB
     Backend -->|"Presigned Playback URLs"| R2
 ```
 
 ### Lifecycle Stages
 
-| Phase                             | Description                                                                                                                                                                                             |
-| :-------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **1. Calendar Watch**             | User connects Google Calendar via incremental OAuth scopes (`calendar.events.readonly`). Backend sets up Google `events.watch` webhooks and synchronizes meetings with valid conference URLs.           |
-| **2. Autonomous Dispatch**        | The background worker cron scans for meetings approaching within the dispatch window (`startTime - buffer`), claims rows via PostgreSQL `FOR UPDATE SKIP LOCKED`, and calls the MeetingBaas Bot API v2. |
-| **3. In-Call & Ongoing**          | The bot enters the call room. The user has access to a live Ongoing Call dashboard with elapsed recording timers, one-click timestamped highlights, and a debounced live scratchpad.                    |
-| **4. Artifact Ingestion**         | On call completion (`bot.completed`), ephemeral signed URLs are received. The Ingestion Worker copies raw MP4 video, transcripts, and chat logs into our private Cloudflare R2 bucket.                  |
-| **5. AI Pipeline & pgvector**     | The AI worker extracts executive summaries, timestamped action items, participant metadata, and calculates high-dimensional vector embeddings for all transcript chunks using pgvector.                 |
-| **6. Interactive Playback & RAG** | Ready meetings feature synchronized video playback with auto-scrolling interactive transcripts, shareable links, and an **"Ask Fathom"** RAG chatbot powered by the Vercel AI SDK.                      |
+| Phase                                   | Description                                                                                                                                                                                                                                                         |
+| :-------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1. Calendar Watch**                   | User connects Google Calendar via incremental OAuth scopes (`calendar.events.readonly`). Backend sets up Google `events.watch` webhooks and synchronizes meetings with valid conference URLs.                                                                       |
+| **2. Autonomous Dispatch**              | The background worker cron scans for meetings approaching within the dispatch window (`startTime - buffer`), claims rows via PostgreSQL `FOR UPDATE SKIP LOCKED`, and calls the MeetingBaas Bot API v2.                                                             |
+| **3. In-Call & Ongoing**                | The bot enters the call room. The user has access to a live Ongoing Call dashboard with elapsed recording timers, one-click timestamped highlights, and a debounced live scratchpad.                                                                                |
+| **4. Artifact Ingestion**               | On call completion (`bot.completed`), ephemeral signed URLs are received. The Ingestion Worker copies raw MP4 video, transcripts, and chat logs into our private Cloudflare R2 bucket.                                                                              |
+| **5. AI Pipeline**                      | The AI worker stores the transcript as speaker turns, splits them into topical sections, writes each section's notes (summary, action items, decisions, open questions), embeds the section summaries with pgvector, and writes the meeting summary from the notes. |
+| **6. Interactive Playback & Assistant** | Ready meetings feature synchronized video playback with auto-scrolling interactive transcripts, shareable links, and the **"Ask Fathom"** assistant, which answers from the stored notes and transcripts.                                                           |
 
 ---
 
@@ -149,14 +150,14 @@ flowchart TD
 
 ### Frontend (`apps/web`)
 
-| Technology          | Purpose                                                               |
-| :------------------ | :-------------------------------------------------------------------- |
-| **React 19**        | Modern UI with React Compiler (`babel-plugin-react-compiler`)         |
-| **Vite 8**          | Next-generation frontend build tooling and local dev server           |
-| **TanStack Router** | Fully type-safe, code-split, file-based client routing                |
-| **TanStack Query**  | Asynchronous server state management, caching, and optimistic updates |
-| **Tailwind CSS 4**  | Semantic theme tokens and utility styling                             |
-| **shadcn/ui**       | Accessible UI primitives built on Radix UI and Lucide Icons           |
+| Technology          | Purpose                                                                       |
+| :------------------ | :---------------------------------------------------------------------------- |
+| **React 19**        | Modern UI with React Compiler (`babel-plugin-react-compiler`)                 |
+| **Vite 8**          | Next-generation frontend build tooling and local dev server                   |
+| **TanStack Router** | Fully type-safe, code-split, file-based client routing                        |
+| **TanStack Query**  | Asynchronous server state management, caching, and optimistic updates         |
+| **Tailwind CSS 4**  | Semantic theme tokens and utility styling                                     |
+| **shadcn/ui**       | Accessible UI primitives built on Base UI (`@base-ui/react`) and Lucide Icons |
 
 ### Backend API (`apps/server`)
 
@@ -176,13 +177,13 @@ flowchart TD
 
 ### AI & Database (`packages/ai`, `packages/database`)
 
-| Technology          | Purpose                                                                 |
-| :------------------ | :---------------------------------------------------------------------- |
-| **Prisma 7**        | ORM with `@prisma/adapter-pg` connection pooling                        |
-| **Neon PostgreSQL** | Serverless Postgres database                                            |
-| **pgvector**        | Native vector extension for embedding storage and similarity search     |
-| **Vercel AI SDK**   | Streaming AI generation, embeddings calculation, and structured outputs |
-| **LM Studio**       | LLM providers for summaries, action item extraction, and RAG chat       |
+| Technology                 | Purpose                                                                                                   |
+| :------------------------- | :-------------------------------------------------------------------------------------------------------- |
+| **Prisma 7**               | ORM with `@prisma/adapter-pg` connection pooling                                                          |
+| **Neon PostgreSQL**        | Serverless Postgres database                                                                              |
+| **pgvector**               | Vector extension for section summary embeddings and similarity search                                     |
+| **Vercel AI SDK**          | Streaming AI generation, embeddings calculation, and structured outputs                                   |
+| **Workers AI / LM Studio** | Models for section notes, summaries and the assistant: Workers AI in production, LM Studio in development |
 
 ---
 
@@ -221,12 +222,12 @@ flowchart TD
 ### Prerequisites
 
 - **Node.js**: `>= 22.0.0`
-- **pnpm**: `>= 10.0.0`
+- **pnpm**: `>= 11.0.0`
 - **PostgreSQL Database with pgvector**: e.g., [Neon](https://neon.tech)
 - **Google Cloud Console Project**: OAuth 2.0 Client with Calendar Scopes enabled
 - **MeetingBaas Account**: API Key and Webhook Secret
-- **Cloudflare R2 Bucket**: Account ID, Access Keys, and Bucket Name
-- **OpenAI API Key** (or compatible local endpoint like LM Studio)
+- **Cloudflare R2 Bucket**: Endpoint, Access Keys, and Bucket Name
+- **AI models**: [LM Studio](https://lmstudio.ai) locally, or a Cloudflare account with Workers AI in production
 
 ---
 
@@ -272,19 +273,21 @@ WEB_ORIGIN='http://localhost:5173'
 GOOGLE_CLIENT_ID='your-google-client-id.apps.googleusercontent.com'
 GOOGLE_CLIENT_SECRET='your-google-client-secret'
 
-# MeetingBaas
+# MeetingBaas and its transcription provider
 MEETINGBAAS_API_KEY='your-meetingbaas-api-key'
 MEETINGBAAS_WEBHOOK_SECRET='whsec_your-webhook-secret'
+DEEPGRAM_API_KEY='your-deepgram-api-key'
 
 # Cloudflare R2
-R2_ACCOUNT_ID='your-r2-account-id'
 R2_ACCESS_KEY_ID='your-r2-access-key-id'
 R2_SECRET_ACCESS_KEY='your-r2-secret-access-key'
 R2_BUCKET='your-r2-bucket-name'
 R2_ENDPOINT='https://your-account-id.r2.cloudflarestorage.com'
 
-# AI Provider
-OPENAI_API_KEY='sk-your-openai-api-key'
+# AI: LM Studio in development.
+# In production set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (Workers AI) instead.
+LM_STUDIO_BASE_URL='http://localhost:1234/v1'
+LM_STUDIO_API_KEY='lm-studio'
 ```
 
 #### Frontend (`apps/web/.env`)
@@ -309,20 +312,19 @@ NODE_ENV='development'
 
 # Use the pooled connection string for runtime queries
 DATABASE_URL='postgresql://user:password@ep-pooler.neon.tech/neondb?sslmode=require'
-BASE_URL='http://localhost:3000'
 
 # MeetingBaas & Storage (matches server)
 MEETINGBAAS_API_KEY='your-meetingbaas-api-key'
-MEETINGBAAS_WEBHOOK_SECRET='whsec_your-webhook-secret'
-R2_ACCOUNT_ID='your-r2-account-id'
+DEEPGRAM_API_KEY='your-deepgram-api-key'
 R2_ACCESS_KEY_ID='your-r2-access-key-id'
 R2_SECRET_ACCESS_KEY='your-r2-secret-access-key'
 R2_BUCKET='your-r2-bucket-name'
 R2_ENDPOINT='https://your-account-id.r2.cloudflarestorage.com'
 
-# AI Provider (OpenAI or Local LM Studio)
-OPENAI_API_KEY='sk-your-openai-api-key'
+# AI: LM Studio in development.
+# In production set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (Workers AI) instead.
 LM_STUDIO_BASE_URL='http://localhost:1234/v1'
+LM_STUDIO_API_KEY='lm-studio'
 ```
 
 ---
@@ -349,11 +351,14 @@ pnpm --filter @repo/db db:studio
 
 ### 4. Running the Application
 
-Start the web application, API server, and worker:
+Start the web application and API server, then the worker:
 
 ```bash
-# Runs web (port 5173), worker (port 3001) and server (port 3000)
-turbo run dev
+# Web (port 5173) and server (port 3000)
+pnpm dev
+
+# Worker (port 3001), in another terminal
+pnpm --filter worker dev
 ```
 
 ---

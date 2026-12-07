@@ -1,12 +1,29 @@
+import { Chat } from '@ai-sdk/react'
+import type { PostMeetingAssistantRequestBody } from '@repo/api-contract/v1/meeting/assistant'
 import type { MeetingAssistantUITools } from '@repo/shared-validations/meeting-assistant'
-import type { UIMessage } from 'ai'
+import { DefaultChatTransport, type UIDataTypes, type UIMessage } from 'ai'
 
-const MEETING_ASSISTANT_API = '/api/v1/meetings/assistant'
+const _MEETING_ASSISTANT_API = '/api/v1/meetings/assistant'
 
 type MeetingAssistantUIMessage = UIMessage<
-  never,
-  never,
+  unknown,
+  UIDataTypes,
   MeetingAssistantUITools
 >
 
-export { MEETING_ASSISTANT_API, type MeetingAssistantUIMessage }
+function createMeetingAssistantChat(): Chat<MeetingAssistantUIMessage> {
+  return new Chat<MeetingAssistantUIMessage>({
+    transport: new DefaultChatTransport<MeetingAssistantUIMessage>({
+      api: _MEETING_ASSISTANT_API,
+      body: (): Omit<PostMeetingAssistantRequestBody, 'messages'> => ({
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+      }),
+      credentials: 'include',
+      headers: {
+        'ngrok-skip-browser-warning': 'true'
+      }
+    })
+  })
+}
+
+export { createMeetingAssistantChat, type MeetingAssistantUIMessage }

@@ -4,7 +4,7 @@ import {
   meetingActionItemSchema,
   meetingHighlightSchema,
   meetingScratchpadEntrySchema,
-  meetingTimestampSecSchema,
+  meetingTimedNoteSchema,
   meetingTranscriptTurnSchema
 } from './meeting.js'
 
@@ -46,10 +46,7 @@ const _turnSchema = meetingTranscriptTurnSchema.pick({
   text: true
 })
 
-const _timedTextSchema = z.object({
-  text: z.string(),
-  timestampSec: meetingTimestampSecSchema
-})
+const _timedTextSchema = meetingTimedNoteSchema.omit({ id: true })
 
 const meetingAssistantToolSchemas = {
   searchMeetingSummaries: {
@@ -122,11 +119,7 @@ const meetingAssistantToolSchemas = {
       meeting: _meetingRefSchema
         .extend({
           actionItems: z
-            .array(
-              meetingActionItemSchema
-                .omit({ id: true })
-                .extend({ owner: z.string().nullable() })
-            )
+            .array(meetingActionItemSchema.omit({ id: true }))
             .optional(),
           decisions: z.array(_timedTextSchema).optional(),
           openQuestions: z.array(_timedTextSchema).optional(),

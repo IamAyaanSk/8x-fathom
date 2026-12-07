@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { AppSidebar } from '#components/layout/app-sidebar'
 import { CalendarSyncButton } from '#components/meetings/calendar-sync-button'
 import { MeetingAskFathomSheet } from '#components/meetings/meeting-ask-fathom-sheet'
+import { MeetingAssistantChatProvider } from '#components/meetings/meeting-assistant-chat-provider'
 import { useAskFathomDisabledReason } from '#hooks/use-ask-fathom-disabled-reason'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import { isDemoUser } from '#lib/demo'
@@ -120,24 +121,26 @@ function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const isDemo = isDemoUser(user.email)
 
   return (
-    <SidebarProvider>
-      <AppSidebar user={user} />
-      <SidebarInset>
-        {isDemo ? (
-          <div className="bg-demo/15 border-demo/30 text-demo-foreground flex items-center justify-between border-b px-4 py-2.5 text-xs font-medium sm:px-6">
-            <div className="flex items-center gap-2">
-              <span className="bg-demo size-1.5 animate-pulse rounded-full" />
-              <span>
-                This is demo account and mutation capabilities are limited. Sign
-                up with google account for complete access.
-              </span>
+    <MeetingAssistantChatProvider>
+      <SidebarProvider>
+        <AppSidebar user={user} />
+        <SidebarInset>
+          {isDemo ? (
+            <div className="bg-demo/15 border-demo/30 text-demo-foreground flex items-center justify-between border-b px-4 py-2.5 text-xs font-medium sm:px-6">
+              <div className="flex items-center gap-2">
+                <span className="bg-demo size-1.5 animate-pulse rounded-full" />
+                <span>
+                  This is demo account and mutation capabilities are limited.
+                  Sign up with google account for complete access.
+                </span>
+              </div>
             </div>
-          </div>
-        ) : null}
-        <DashboardHeader />
-        <main className="flex flex-1 flex-col">{children}</main>
-      </SidebarInset>
-    </SidebarProvider>
+          ) : null}
+          <DashboardHeader />
+          <main className="flex flex-1 flex-col">{children}</main>
+        </SidebarInset>
+      </SidebarProvider>
+    </MeetingAssistantChatProvider>
   )
 }
 

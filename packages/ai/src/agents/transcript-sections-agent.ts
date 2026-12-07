@@ -1,3 +1,4 @@
+import { meetingSectionTypeSchema } from '@repo/shared-validations/meeting'
 import { generateText, Output, type LanguageModelUsage } from 'ai'
 import { z } from 'zod/v4'
 
@@ -12,17 +13,9 @@ const _MAX_SECTIONS = 8
 /** The first call, plus one more when it returns too many sections. */
 const _MAX_SECTIONS_ATTEMPTS = 2
 
-const _sectionTypeSchema = z
-  .enum([
-    'discussion',
-    'decision',
-    'planning',
-    'status_update',
-    'presentation',
-    'q_and_a',
-    'small_talk'
-  ])
-  .describe("The section's main activity.")
+const _sectionTypeSchema = meetingSectionTypeSchema.describe(
+  "The section's main activity."
+)
 
 const meetingTranscriptSectionSchema = z.object({
   startTurnIndex: z

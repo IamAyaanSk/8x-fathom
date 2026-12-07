@@ -4,9 +4,10 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import '@repo/ui-web/globals.css'
 import { axiosInstance } from '#lib/http-client'
 import { routeTree } from '#src/routeTree.gen'
+
+import './styles.css'
 
 const queryClient = new QueryClient()
 configureApiClient(axiosInstance)

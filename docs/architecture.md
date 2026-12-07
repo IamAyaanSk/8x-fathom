@@ -62,7 +62,7 @@ State lives on `Meeting` (`baasStatus` + `processingStatus`); there is no job qu
 4. **Completed**: `bot.completed` stores signed URLs + participants → `processingStatus: importing`.
 5. **Import**: worker `import-meeting-artifacts` (every 15s) streams to R2 (`meetings/<id>/…`) → `pending`.
 6. **Process**: worker `process-pending-meetings` (every 30s) → chat, transcript turns, sections with their notes (summary, action items, decisions, open questions), section embeddings, summary from the section notes → `ready`. A transcript under 50 words fails here ([ADR 0014](decisions/0014-transcript-turns.md)). Sections: [ADR 0015](decisions/0015-transcript-sections.md), [ADR 0016](decisions/0016-transcript-section-notes.md). Section embeddings and summary: [ADR 0017](decisions/0017-section-embeddings-and-notes-summary.md).
-7. **Read**: presigned playback URL (1 h), recording duration from the last transcript turn, transcript, share via `shareSlug`, Q&A assistant with five tools over section summaries (`<=>` on `MeetingSection.embedding`), turns (full-text search), the summary and the notes ([ADR 0018](decisions/0018-meeting-assistant-tools.md)).
+7. **Read**: presigned playback URL (1 h), recording duration from the last transcript turn, transcript, share via `shareSlug`, Q&A assistant with five tools over section summaries (`<=>` on `MeetingSection.embedding`), turns (full-text search), the summary and the notes ([ADR 0018](decisions/0018-meeting-assistant-tools.md)). The detail and share endpoints return sections, decisions, open questions and action item owners, and the chat cites the meetings its tools read ([ADR 0021](decisions/0021-meeting-notes-in-the-web-app.md)).
 
 Every transition is a single conditional write, MeetingBaas events only touch their own bot's meeting, and import and processing retry with backoff up to 7 attempts, keeping the last reason in `processingError` ([ADR 0013](decisions/0013-meeting-state-machine.md)).
 
@@ -74,7 +74,7 @@ The UI phase is derived only through `getMeetingUiStatus` in `@repo/shared-utils
 
 ## Web routes
 
-`apps/web/src/routes/`: `/` landing, `/login`, `/privacy`, `/terms`, `/share/$shareSlug` (public). Behind `_authenticated`: `/meetings/{upcoming,live,my-calls}`, `/meetings/$meetingId` (live view while recording, otherwise Summary / Transcript).
+`apps/web/src/routes/`: `/` landing, `/login`, `/privacy`, `/terms`, `/share/$shareSlug` (public). Behind `_authenticated`: `/meetings/{upcoming,live,my-calls}`, `/meetings/$meetingId` (live view while recording, otherwise Summary / Notes / Transcript; `?t=<seconds>` cues the player, [ADR 0021](decisions/0021-meeting-notes-in-the-web-app.md)).
 
 ## Runtime & deploy
 

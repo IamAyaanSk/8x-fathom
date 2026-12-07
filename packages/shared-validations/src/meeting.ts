@@ -117,14 +117,54 @@ export const meetingFailureReasonSchema = z.enum(MEETING_FAILURE_REASON)
 // 2. Meeting Domain Entities
 // ============================================================================
 
+/** A section's main activity. Mirrors the Prisma `MeetingSectionType` enum. */
+export const MEETING_SECTION_TYPES = [
+  'discussion',
+  'decision',
+  'planning',
+  'status_update',
+  'presentation',
+  'q_and_a',
+  'small_talk'
+] as const
+
+export const meetingSectionTypeSchema = z.enum(MEETING_SECTION_TYPES)
+
+export type MeetingSectionType = z.infer<typeof meetingSectionTypeSchema>
+
 export const meetingActionItemSchema = z.object({
   id: z.string(),
+  /** Person responsible, as named in the transcript. Null when unclear. */
+  owner: z.string().nullable(),
   text: z.string(),
   timestampSec: meetingTimestampSecSchema.nullable(),
   completed: z.boolean()
 })
 
 export type MeetingActionItem = z.infer<typeof meetingActionItemSchema>
+
+/** A decision or open question, timed to the turn that raised it. */
+export const meetingTimedNoteSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  timestampSec: meetingTimestampSecSchema
+})
+
+export type MeetingTimedNote = z.infer<typeof meetingTimedNoteSchema>
+
+/** A topical section of the meeting, timed from its first to last turn. */
+export const meetingSectionSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** One sentence on what happened or was concluded. */
+  gist: z.string(),
+  type: meetingSectionTypeSchema,
+  summary: z.string(),
+  startSec: meetingTimestampSecSchema,
+  endSec: meetingTimestampSecSchema
+})
+
+export type MeetingSection = z.infer<typeof meetingSectionSchema>
 
 export const meetingHighlightSchema = z.object({
   id: z.string(),
@@ -193,6 +233,9 @@ export const meetingDetailSchema = z.object({
   highlights: z.array(meetingHighlightSchema),
   scratchpadEntries: z.array(meetingScratchpadEntrySchema),
   actionItems: z.array(meetingActionItemSchema),
+  decisions: z.array(meetingTimedNoteSchema),
+  openQuestions: z.array(meetingTimedNoteSchema),
+  sections: z.array(meetingSectionSchema),
   participants: z.array(meetingParticipantSchema),
   chatMessages: z.array(meetingChatMessageSchema)
 })
@@ -201,7 +244,7 @@ export type MeetingDetail = z.infer<typeof meetingDetailSchema>
 
 export type MeetingPlaybackMedia = Pick<
   MeetingDetail,
-  'recordingDurationSec' | 'recordingPlayback' | 'highlights'
+  'recordingDurationSec' | 'recordingPlayback' | 'highlights' | 'sections'
 >
 
 export const meetingShareDetailSchema = meetingDetailSchema.pick({
@@ -213,6 +256,9 @@ export const meetingShareDetailSchema = meetingDetailSchema.pick({
   recordingPlayback: true,
   highlights: true,
   actionItems: true,
+  decisions: true,
+  openQuestions: true,
+  sections: true,
   participants: true
 })
 

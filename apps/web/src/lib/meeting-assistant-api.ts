@@ -1,30 +1,12 @@
-import type { InferUITools, Tool, UIMessage } from 'ai'
+import type { MeetingAssistantUITools } from '@repo/shared-validations/meeting-assistant'
+import type { UIMessage } from 'ai'
 
 const MEETING_ASSISTANT_API = '/api/v1/meetings/assistant'
-
-type MeetingRagSearchInput = {
-  query: string
-  topK?: number
-}
-
-type MeetingRagSearchResult = {
-  snippets: {
-    meetingTitle: string
-    startSec: number
-    endSec: number
-    speaker: string | null
-    excerpt: string
-  }[]
-}
-
-type MeetingAssistantTools = {
-  searchAllMeetBase: Tool<MeetingRagSearchInput, MeetingRagSearchResult>
-}
 
 type MeetingAssistantUIMessage = UIMessage<
   never,
   never,
-  InferUITools<MeetingAssistantTools>
+  MeetingAssistantUITools
 >
 
 export { MEETING_ASSISTANT_API, type MeetingAssistantUIMessage }

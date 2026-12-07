@@ -1,6 +1,6 @@
 # Architecture
 
-AI meeting notetaker. A bot joins the user's calendar meetings, records them, and the app serves playback, an AI summary, action items and RAG Q&A over the transcript.
+AI meeting notetaker. A bot joins the user's calendar meetings, records them, and the app serves playback, an AI summary, action items and a Q&A assistant over the meeting notes and transcript.
 
 ## System
 
@@ -41,7 +41,7 @@ db, ai, r2, meeting-dispatch, env → server, worker
 
 | Package                 | Owns                                                                                   |
 | ----------------------- | -------------------------------------------------------------------------------------- |
-| `shared-validations`    | Domain Zod schemas: meeting entities, statuses, MeetingBaas payloads                   |
+| `shared-validations`    | Domain Zod schemas: meeting entities, statuses, MeetingBaas payloads, assistant tools  |
 | `shared-utils`          | Status mapping (`getMeetingUiStatus`), transcript parsing, dates, constants            |
 | `api-contract`          | Request/response Zod schemas per endpoint                                              |
 | `api-client`            | Axios fetchers + TanStack Query options/hooks (incl. polling intervals)                |
@@ -61,8 +61,8 @@ State lives on `Meeting` (`baasStatus` + `processingStatus`); there is no job qu
 3. **Status**: MeetingBaas `bot.status_change` webhook → `baasStatus`, forward only (`joining` → `in_waiting_room` → `in_call_recording` → `transcribing` → `completed` | `failed`). Worker `reconcile-bot-status` (every 10 min) polls quiet bots as a fallback and closes stale ones.
 4. **Completed**: `bot.completed` stores signed URLs + participants → `processingStatus: importing`.
 5. **Import**: worker `import-meeting-artifacts` (every 15s) streams to R2 (`meetings/<id>/…`) → `pending`.
-6. **Process**: worker `process-pending-meetings` (every 30s) → chat, transcript turns, sections with their notes (summary, action items, decisions, open questions), section embeddings, action items, summary from the section notes, transcript embeddings → `ready`. A transcript under 50 words fails here ([ADR 0014](decisions/0014-transcript-turns.md)). Sections: [ADR 0015](decisions/0015-transcript-sections.md), [ADR 0016](decisions/0016-transcript-section-notes.md). Section embeddings and summary: [ADR 0017](decisions/0017-section-embeddings-and-notes-summary.md).
-7. **Read**: presigned playback URL (1 h), transcript, share via `shareSlug`, RAG via `<=>` on `TranscriptChunk.embedding`.
+6. **Process**: worker `process-pending-meetings` (every 30s) → chat, transcript turns, sections with their notes (summary, action items, decisions, open questions), section embeddings, summary from the section notes → `ready`. A transcript under 50 words fails here ([ADR 0014](decisions/0014-transcript-turns.md)). Sections: [ADR 0015](decisions/0015-transcript-sections.md), [ADR 0016](decisions/0016-transcript-section-notes.md). Section embeddings and summary: [ADR 0017](decisions/0017-section-embeddings-and-notes-summary.md).
+7. **Read**: presigned playback URL (1 h), transcript, share via `shareSlug`, Q&A assistant with five tools over section summaries (`<=>` on `MeetingSection.embedding`), turns (full-text search), the summary and the notes ([ADR 0018](decisions/0018-meeting-assistant-tools.md)).
 
 Every transition is a single conditional write, MeetingBaas events only touch their own bot's meeting, and import and processing retry with backoff up to 7 attempts, keeping the last reason in `processingError` ([ADR 0013](decisions/0013-meeting-state-machine.md)).
 

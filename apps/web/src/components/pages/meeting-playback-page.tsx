@@ -266,11 +266,10 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                         <Sparkles className="size-3.5" />
                       </span>
                       <h3 className="text-foreground text-sm font-semibold tracking-tight">
-                        Ask Fathom about this and previous calls
+                        Ask Fathom about your calls
                       </h3>
                     </div>
                     <MeetingAskFathomPanel
-                      meetingId={meeting.id}
                       disabledReason={_getAskFathomDisabledReason({
                         isDemo,
                         isReady
@@ -301,11 +300,10 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                     <Sparkles className="size-3.5" />
                   </span>
                   <h3 className="text-foreground text-sm font-semibold tracking-tight">
-                    Ask Fathom about this and previous calls
+                    Ask Fathom about your calls
                   </h3>
                 </div>
                 <MeetingAskFathomPanel
-                  meetingId={meeting.id}
                   disabledReason={
                     isDemo
                       ? 'Fathom AI is unavailable for the demo account. Sign in with Google for complete access.'

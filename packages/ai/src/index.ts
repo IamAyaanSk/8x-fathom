@@ -9,7 +9,6 @@ export {
 } from './agents/action-items-agent.js'
 export {
   createMeetingAssistantAgent,
-  type MeetingAssistantContext,
   type MeetingAssistantUIMessage
 } from './agents/meeting-assistant-agent.js'
 export { generateMeetingSectionNotes } from './agents/section-notes-agent.js'
@@ -35,15 +34,3 @@ export {
   embeddingToPgVectorLiteral
 } from './embeddings.js'
 export { embeddingModel, llmModel } from './model.js'
-export {
-  createMeetingRagTools,
-  DEFAULT_TOP_K,
-  MAX_TOP_K,
-  meetingRagSearchInputSchema,
-  meetingRagSearchResultSchema,
-  meetingRagSnippetSchema,
-  type MeetingRagSearchDeps,
-  type MeetingRagSearchInput,
-  type MeetingRagSearchResult,
-  type MeetingRagTools
-} from './tools/meeting-rag-tools.js'

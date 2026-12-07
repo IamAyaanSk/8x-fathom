@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["fullTextSearchPostgres"]
 }
 
 datasource db {
@@ -164,13 +165,14 @@ model Meeting {
   summary                         String?
   /// `SummaryTemplateId` the summary was written with (ADR 0017).
   summaryTemplate                 String?
-  /// Step marker: action items were extracted. Ready needs this, summary,
-  /// transcriptTurnsIngestedAt, transcriptSectionsExtractedAt,
-  /// sectionEmbeddingsExtractedAt and transcriptEmbeddingsExtractedAt.
+  /// Retired step marker: the whole-transcript action items step no longer
+  /// runs. Ready needs summary, transcriptTurnsIngestedAt,
+  /// transcriptSectionsExtractedAt and sectionEmbeddingsExtractedAt.
   actionItemsExtractedAt          DateTime?
   /// Step marker: chat messages were stored. Best effort, not needed for ready.
   chatMessagesIngestedAt          DateTime?
-  /// Step marker: transcript chunks and their embeddings were stored.
+  /// Retired step marker: transcript chunks and their embeddings were stored.
+  /// The step no longer runs.
   transcriptEmbeddingsExtractedAt DateTime?
   /// Step marker: transcript turns were stored (ADR 0014).
   transcriptTurnsIngestedAt       DateTime?

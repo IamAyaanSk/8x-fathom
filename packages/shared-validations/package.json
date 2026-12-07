@@ -12,6 +12,10 @@
       "types": "./src/meeting.ts",
       "default": "./dist/meeting.js"
     },
+    "./meeting-assistant": {
+      "types": "./src/meeting-assistant.ts",
+      "default": "./dist/meeting-assistant.js"
+    },
     "./summary": {
       "types": "./src/summary-template.ts",
       "default": "./dist/summary-template.js"

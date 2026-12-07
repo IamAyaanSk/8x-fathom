@@ -1,6 +1,6 @@
 # 0008. Archive overlay after shutdown
 
-- **Status:** Accepted
+- **Status:** Superseded by [0020](0020-archive-overlay-removed.md)
 - **Date:** 2026-11-20
 
 ## Context

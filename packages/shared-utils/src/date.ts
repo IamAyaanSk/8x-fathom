@@ -24,13 +24,6 @@ function parseValidDate(
   return isNaN(date.getTime()) ? null : date
 }
 
-function parseSafeDate(
-  value: string | number | Date | null | undefined,
-  fallback = new Date()
-): Date {
-  return parseValidDate(value) ?? fallback
-}
-
 function dateToSafeIso(
   value: string | number | Date | null | undefined
 ): string | null {
@@ -59,6 +52,5 @@ export {
   dateToSafeIso,
   dateToZonedDayLabel,
   dateToZonedIso,
-  parseSafeDate,
   parseValidDate
 }

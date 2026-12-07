@@ -247,29 +247,6 @@ function isManualCaptureAllowed(
   return nowMs < startMs - MEETING_CAPTURE_LEAD_MS || nowMs >= startMs
 }
 
-function formatMeetingBaasTranscriptForAgent(rawTranscript: string) {
-  const parsedTranscript = meetingBaasOutputTranscriptionSchema.parse(
-    JSON.parse(rawTranscript)
-  )
-
-  const lines = [...parsedTranscript.result.utterances]
-    .sort((a, b) => (a.start ?? 0) - (b.start ?? 0))
-    .map((utterance) => {
-      const text = utterance.text.trim()
-      if (!text) return null
-
-      const speaker = utterance.speaker?.trim()
-      return speaker ? `${speaker}: ${text}` : text
-    })
-    .filter((line) => line !== null)
-
-  if (!lines.length) {
-    return 'Meeting transcript has no utterances'
-  }
-
-  return lines.join('\n')
-}
-
 function getMeetingTranscriptData(rawTranscript: string) {
   let parsedJson: unknown
   try {
@@ -357,7 +334,6 @@ export {
   getMeetingTranscriptData,
   getMeetingUiStatus,
   getMeetingFailureReason,
-  formatMeetingBaasTranscriptForAgent,
   isParticipantBot,
   isInBotJoiningSoonWindow,
   isMeetingEnded,

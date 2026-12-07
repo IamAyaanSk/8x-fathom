@@ -4,9 +4,6 @@ export const CALENDAR_SCOPE_MARKERS = [
   'https://www.googleapis.com/auth/calendar.events'
 ]
 
-export const GOOGLE_CALENDAR_EVENTS_READONLY_SCOPE =
-  'https://www.googleapis.com/auth/calendar.events.readonly'
-
 export const CALENDAR_SYNC_WINDOW_DAYS = 2
 
 export const PRIMARY_CALENDAR_ID = 'primary'

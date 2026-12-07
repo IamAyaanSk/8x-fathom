@@ -1,13 +1,4 @@
 export {
-  formatMeetingActionItemText,
-  generateMeetingActionItems,
-  meetingActionItemKindSchema,
-  meetingActionItemSchema,
-  meetingActionItemsResultSchema,
-  type MeetingActionItem,
-  type MeetingActionItemKind
-} from './agents/action-items-agent.js'
-export {
   createMeetingAssistantAgent,
   type MeetingAssistantUIMessage
 } from './agents/meeting-assistant-agent.js'

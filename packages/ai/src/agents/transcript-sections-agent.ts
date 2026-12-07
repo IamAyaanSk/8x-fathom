@@ -166,7 +166,8 @@ async function _generateSectionsOnce(
     output: Output.object({
       schema: _sectionsResultSchema,
       name: 'transcript_sections'
-    })
+    }),
+    telemetry: { functionId: 'split-transcript-sections' }
   })
 
   _assertSectionsCoverTurns(output.sections, lastTurnIndex)

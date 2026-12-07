@@ -246,7 +246,8 @@ async function generateMeetingSectionNotes({
     output: Output.object({
       schema: _sectionNotesResultSchema,
       name: 'transcript_section_notes'
-    })
+    }),
+    telemetry: { functionId: 'write-section-notes' }
   })
 
   return {

@@ -1,4 +1,5 @@
 import { createMeetingAssistantAgent } from '@repo/ai'
+import { traceAssistantTurn } from '@repo/ai/telemetry'
 import { postMeetingAssistantRequestBodySchema } from '@repo/api-contract/v1/meeting/assistant'
 import { prisma } from '@repo/db'
 import { pipeAgentUIStreamToResponse, validateUIMessages } from 'ai'
@@ -33,7 +34,7 @@ const postMeetingAssistantController = async (
       throw new HttpError(400, 'Invalid assistant request')
     }
 
-    const { messages, timeZone } = bodyResult.data
+    const { id: chatId, messages, timeZone } = bodyResult.data
 
     let validatedMessages: unknown[]
 
@@ -73,13 +74,15 @@ const postMeetingAssistantController = async (
       abortController.abort()
     })
 
-    await pipeAgentUIStreamToResponse({
-      response: res,
-      agent,
-      uiMessages: validatedMessages,
-      sendReasoning: false,
-      abortSignal: abortController.signal
-    })
+    await traceAssistantTurn({ userId, chatId }, () =>
+      pipeAgentUIStreamToResponse({
+        response: res,
+        agent,
+        uiMessages: validatedMessages,
+        sendReasoning: false,
+        abortSignal: abortController.signal
+      })
+    )
   } catch (error) {
     next(error)
   }

@@ -180,15 +180,38 @@ function traceMeetingProcessingStep(
   })
 }
 
+type AssistantTurnTraceContext = {
+  userId: string
+  /** The chat the turn belongs to: one id per conversation. */
+  chatId: string
+}
+
+/**
+ * Files the AI calls inside `run` as one Ask Fathom turn: a trace named
+ * `ask-fathom`, in the session `chat:<chatId>` with every other turn of the
+ * conversation. Spans created later in the stream keep these attributes.
+ */
+function traceAssistantTurn<T>(
+  { userId, chatId }: AssistantTurnTraceContext,
+  run: () => Promise<T>
+): Promise<T> {
+  return propagateAttributes(
+    { traceName: 'ask-fathom', sessionId: `chat:${chatId}`, userId },
+    run
+  )
+}
+
 export {
   startAiTelemetry,
   shutdownAiTelemetry,
   markActiveToolCallAsRetriever,
   traceMeetingProcessing,
-  traceMeetingProcessingStep
+  traceMeetingProcessingStep,
+  traceAssistantTurn
 }
 export type {
   AiTelemetryOptions,
+  AssistantTurnTraceContext,
   LangfuseCredentials,
   MeetingProcessingResult,
   MeetingProcessingTraceContext

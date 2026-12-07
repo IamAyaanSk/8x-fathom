@@ -21,7 +21,7 @@ import type {
   PutMeetingScratchpadEntryResponse
 } from '@repo/api-contract/v1/meeting/scratchpad'
 import type {
-  PostMeetingSummaryGenerateRequestBody as PostMeetingSummaryGenerateBody,
+  PostMeetingSummaryGenerateRequestBody,
   PostMeetingSummaryGenerateResponse
 } from '@repo/api-contract/v1/meeting/summary'
 import { isActiveMeetingBotUiPhase } from '@repo/shared-utils/meeting'
@@ -278,7 +278,7 @@ function usePostMeetingCaptureMutation(
 
 type PostMeetingSummaryGenerateVariables = {
   meetingId: string
-  body: PostMeetingSummaryGenerateBody
+  body: PostMeetingSummaryGenerateRequestBody
 }
 
 type UsePostMeetingSummaryGenerateMutationOptions = Omit<

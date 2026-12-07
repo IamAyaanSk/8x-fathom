@@ -1,5 +1,3 @@
-import { useChat } from '@ai-sdk/react'
-import type { PostMeetingAssistantRequestBody } from '@repo/api-contract/v1/meeting/assistant'
 import type { MeetingAssistantToolName } from '@repo/shared-validations/meeting-assistant'
 import { Bubble, BubbleContent } from '@repo/ui-web/components/bubble'
 import { Button } from '@repo/ui-web/components/button'
@@ -19,7 +17,7 @@ import {
 } from '@repo/ui-web/components/message-scroller'
 import { Textarea } from '@repo/ui-web/components/textarea'
 import { cn } from '@repo/ui-web/lib/utils'
-import { DefaultChatTransport, getStaticToolName, isStaticToolUIPart } from 'ai'
+import { getStaticToolName, isStaticToolUIPart } from 'ai'
 import {
   ArrowUp,
   ArrowUpRight,
@@ -34,10 +32,8 @@ import { useState } from 'react'
 
 import { MeetingMarkdown } from '#components/meetings/meeting-markdown'
 import { useIsDemoUser } from '#hooks/use-is-demo'
-import {
-  MEETING_ASSISTANT_API,
-  type MeetingAssistantUIMessage
-} from '#lib/meeting-assistant-api'
+import { useMeetingAssistantChat } from '#hooks/use-meeting-assistant-chat'
+import type { MeetingAssistantUIMessage } from '#lib/meeting-assistant-api'
 
 const MAX_MESSAGE_LENGTH = 300
 
@@ -77,17 +73,6 @@ const STARTER_QUESTIONS: readonly StarterQuestion[] = [
     question: 'Who committed to deliverables or follow-ups this week?'
   }
 ] as const
-
-const _chatTransport = new DefaultChatTransport<MeetingAssistantUIMessage>({
-  api: MEETING_ASSISTANT_API,
-  body: (): Omit<PostMeetingAssistantRequestBody, 'messages'> => ({
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
-  }),
-  credentials: 'include',
-  headers: {
-    'ngrok-skip-browser-warning': 'true'
-  }
-})
 
 type MeetingAskFathomPanelProps = {
   disabledReason?: string
@@ -163,9 +148,7 @@ function MeetingAskFathomPanel({
   const [input, setInput] = useState('')
 
   const { error, messages, regenerate, sendMessage, status, stop } =
-    useChat<MeetingAssistantUIMessage>({
-      transport: _chatTransport
-    })
+    useMeetingAssistantChat()
 
   const busy = status === 'submitted' || status === 'streaming'
 

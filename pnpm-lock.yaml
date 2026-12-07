@@ -378,9 +378,6 @@ importers:
       lucide-react:
         specifier: 'catalog:'
         version: 1.26.0(react@19.2.8)
-      luxon:
-        specifier: 'catalog:'
-        version: 3.7.2
       react:
         specifier: 'catalog:'
         version: 19.2.8
@@ -412,9 +409,6 @@ importers:
       '@types/babel__core':
         specifier: ^7.20.5
         version: 7.20.5
-      '@types/luxon':
-        specifier: 'catalog:'
-        version: 3.7.5
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3

@@ -1,6 +1,5 @@
 import { dateToZonedDayLabel } from '@repo/shared-utils/date'
-import type { MeetingAssistantUITools } from '@repo/shared-validations/meeting-assistant'
-import { ToolLoopAgent, stepCountIs, type UIMessage } from 'ai'
+import { ToolLoopAgent, stepCountIs } from 'ai'
 
 import { llmModel } from '../model.js'
 import {
@@ -9,12 +8,6 @@ import {
   type MeetingAssistantTools
 } from '../tools/meeting-assistant-tools.js'
 import { buildMeetingAssistantInstructions } from './meeting-assistant-prompt.js'
-
-type MeetingAssistantUIMessage = UIMessage<
-  never,
-  never,
-  MeetingAssistantUITools
->
 
 function createMeetingAssistantAgent({
   timeZone,
@@ -37,4 +30,3 @@ function createMeetingAssistantAgent({
 }
 
 export { createMeetingAssistantAgent }
-export type { MeetingAssistantUIMessage }

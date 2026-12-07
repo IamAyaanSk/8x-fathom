@@ -224,5 +224,5 @@ async function generateMeetingTranscriptSections({
   }
 }
 
-export { generateMeetingTranscriptSections, meetingTranscriptSectionSchema }
+export { generateMeetingTranscriptSections }
 export type { MeetingTranscriptSection }

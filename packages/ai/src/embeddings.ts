@@ -2,7 +2,8 @@ import { embed, type Embedding, type EmbeddingModelUsage } from 'ai'
 
 import { embeddingModel } from './model.js'
 
-export const TRANSCRIPT_EMBEDDING_VECTOR_DIMENSIONS = 1024
+/** Width of `meeting_section.embedding` (`vector(1024)`). */
+const _EMBEDDING_VECTOR_DIMENSIONS = 1024
 
 export async function generateEmbedding(query: string): Promise<{
   embedding: Embedding
@@ -47,9 +48,9 @@ export async function generateEmbeddings(values: string[]): Promise<{
 }
 
 export function embeddingToPgVectorLiteral(embedding: readonly number[]) {
-  if (embedding.length !== TRANSCRIPT_EMBEDDING_VECTOR_DIMENSIONS) {
+  if (embedding.length !== _EMBEDDING_VECTOR_DIMENSIONS) {
     throw new Error(
-      `Expected embedding length ${TRANSCRIPT_EMBEDDING_VECTOR_DIMENSIONS}, received ${embedding.length}`
+      `Expected embedding length ${_EMBEDDING_VECTOR_DIMENSIONS}, received ${embedding.length}`
     )
   }
 

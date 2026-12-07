@@ -17,7 +17,6 @@ type MeetingSummaryPanelProps = {
   canRecreateSummary: boolean
   recreateDisabledReason?: string
   readOnly?: boolean
-  onSeek?: (timestampSec: number) => void
 }
 
 function useStreamedText(text: string | null | undefined, speedMs = 16) {

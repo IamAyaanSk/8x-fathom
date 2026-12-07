@@ -10,14 +10,9 @@ import { formatPlaybackTimestamp } from '#lib/format-playback-timestamp'
 type MeetingShareSidebarProps = {
   meeting: MeetingShareDetail
   onSeek: (timestampSec: number) => void
-  className?: string
 }
 
-function MeetingShareSidebar({
-  meeting,
-  onSeek,
-  className
-}: MeetingShareSidebarProps) {
+function MeetingShareSidebar({ meeting, onSeek }: MeetingShareSidebarProps) {
   const title =
     meeting.title.trim().length > 0 ? meeting.title : 'Untitled call'
   const [copiedFollowUp, setCopiedFollowUp] = useState(false)
@@ -43,7 +38,7 @@ function MeetingShareSidebar({
   }
 
   return (
-    <aside className={cn('flex flex-col gap-6', className)}>
+    <aside className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <Users className="text-muted-foreground size-3.5" />

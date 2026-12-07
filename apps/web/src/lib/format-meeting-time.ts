@@ -1,31 +1,15 @@
-type MeetingPlatform = {
-  name: string
-  kind: 'google_meet' | 'zoom' | 'teams' | 'generic'
-}
-
-function formatMeetingStartTime(iso: string): string {
-  const date = new Date(iso)
+function _formatClockTime(iso: string): string {
   return new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
     minute: '2-digit'
-  }).format(date)
-}
-
-function formatMeetingEndTime(iso: string): string {
-  const date = new Date(iso)
-  return new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit'
-  }).format(date)
+  }).format(new Date(iso))
 }
 
 function formatMeetingTimeRange(
   startTimeIso: string,
   endTimeIso: string
 ): string {
-  const start = formatMeetingStartTime(startTimeIso)
-  const end = formatMeetingEndTime(endTimeIso)
-  return `${start} - ${end}`
+  return `${_formatClockTime(startTimeIso)} - ${_formatClockTime(endTimeIso)}`
 }
 
 function getGreeting(date: Date): string {
@@ -39,32 +23,4 @@ function getGreeting(date: Date): string {
   return 'Good evening'
 }
 
-function getMeetingPlatform(url: string): MeetingPlatform {
-  try {
-    const host = new URL(url).hostname.toLowerCase()
-    if (host.includes('meet.google.com') || host.includes('google.com')) {
-      return { name: 'Google Meet', kind: 'google_meet' }
-    }
-    if (host.includes('zoom.us') || host.includes('zoom.com')) {
-      return { name: 'Zoom', kind: 'zoom' }
-    }
-    if (
-      host.includes('teams.microsoft.com') ||
-      host.includes('teams.live.com')
-    ) {
-      return { name: 'Microsoft Teams', kind: 'teams' }
-    }
-  } catch {
-    // fallback
-  }
-  return { name: 'Video Call', kind: 'generic' }
-}
-
-export type { MeetingPlatform }
-export {
-  formatMeetingEndTime,
-  formatMeetingStartTime,
-  formatMeetingTimeRange,
-  getGreeting,
-  getMeetingPlatform
-}
+export { formatMeetingTimeRange, getGreeting }

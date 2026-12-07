@@ -23,14 +23,12 @@ type MeetingDetailSidebarProps = {
   meeting: MeetingDetail
   meetingId: string
   onSeek: (timestampSec: number) => void
-  className?: string
 }
 
 function MeetingDetailSidebar({
   meeting,
   meetingId,
-  onSeek,
-  className
+  onSeek
 }: MeetingDetailSidebarProps) {
   const isDemo = useIsDemoUser()
   const title =
@@ -71,7 +69,7 @@ function MeetingDetailSidebar({
   }
 
   return (
-    <aside className={cn('flex flex-col gap-6', className)}>
+    <aside className="flex flex-col gap-6">
       {/* 1. Attendees (Requirement 6) */}
       <section className="flex flex-col gap-3">
         <div className="flex items-center gap-2">

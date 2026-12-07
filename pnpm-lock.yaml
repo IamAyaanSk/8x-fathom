@@ -6,9 +6,6 @@ settings:
 
 catalogs:
   default:
-    '@ai-sdk/openai':
-      specifier: ^4.0.66
-      version: 4.0.66
     '@ai-sdk/openai-compatible':
       specifier: ^3.0.49
       version: 3.0.49
@@ -27,9 +24,6 @@ catalogs:
     '@base-ui/react':
       specifier: ^1.6.0
       version: 1.6.0
-    '@better-auth/prisma-adapter':
-      specifier: ^1.7.5
-      version: 1.7.5
     '@fontsource-variable/dm-sans':
       specifier: ^5.3.0
       version: 5.3.0
@@ -227,15 +221,6 @@ importers:
 
   apps/server:
     dependencies:
-      '@ai-sdk/openai':
-        specifier: 'catalog:'
-        version: 4.0.66(zod@4.4.3)
-      '@aws-sdk/s3-request-presigner':
-        specifier: 'catalog:'
-        version: 3.1132.0
-      '@better-auth/prisma-adapter':
-        specifier: 'catalog:'
-        version: 1.7.5(@better-auth/core@1.7.5(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-call@1.4.0(zod@4.6.5))(jose@6.2.4)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.4.2)(@prisma/client@7.9.0(prisma@7.9.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(typescript@6.0.3))(typescript@6.0.3))(prisma@7.9.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(typescript@6.0.3))
       '@repo/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -260,9 +245,6 @@ importers:
       '@repo/shared-validations':
         specifier: workspace:*
         version: link:../../packages/shared-validations
-      '@types/luxon':
-        specifier: 'catalog:'
-        version: 3.7.5
       ai:
         specifier: 'catalog:'
         version: 7.0.101(zod@4.4.3)
@@ -315,6 +297,9 @@ importers:
       '@types/express':
         specifier: 'catalog:'
         version: 5.0.6
+      '@types/luxon':
+        specifier: 'catalog:'
+        version: 3.7.5
       '@types/morgan':
         specifier: 'catalog:'
         version: 1.9.10
@@ -699,19 +684,16 @@ importers:
       '@repo/shared-validations':
         specifier: workspace:*
         version: link:../shared-validations
-      '@types/luxon':
-        specifier: 'catalog:'
-        version: 3.7.5
       luxon:
         specifier: 'catalog:'
         version: 3.7.2
-      zod:
-        specifier: 'catalog:'
-        version: 4.4.3
     devDependencies:
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      '@types/luxon':
+        specifier: 'catalog:'
+        version: 3.7.5
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
@@ -5276,6 +5258,9 @@ packages:
 
   workers-ai-provider@4.0.0:
     resolution: {integrity: sha512-FkhwMP1EP/MKXR8Jv1o7wLVKfTqu0h/PUaEmhZ7gyDiioib5Wsh3oPAKhG+7+SWfU3roTDHaEWlJpkJjpXu+fQ==}
+    deprecated: |-
+      Deprecated. Use createAI from agents/models/ai-sdk, or
+       ai-search-provider for AI Search: https://developers.cloudflare.com/agents/models/ai-sdk/
     peerDependencies:
       '@ai-sdk/anthropic': ^4.0.0
       '@ai-sdk/google': ^4.0.0
@@ -5387,6 +5372,7 @@ snapshots:
       '@ai-sdk/provider': 4.0.14
       '@ai-sdk/provider-utils': 5.0.40(zod@4.4.3)
       zod: 4.4.3
+    optional: true
 
   '@ai-sdk/provider-utils@5.0.40(zod@4.4.3)':
     dependencies:

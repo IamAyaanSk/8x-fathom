@@ -1,4 +1,5 @@
 import { useChat } from '@ai-sdk/react'
+import type { PostMeetingAssistantRequestBody } from '@repo/api-contract/v1/meeting/assistant'
 import type { MeetingAssistantToolName } from '@repo/shared-validations/meeting-assistant'
 import { Bubble, BubbleContent } from '@repo/ui-web/components/bubble'
 import { Button } from '@repo/ui-web/components/button'
@@ -29,7 +30,7 @@ import {
   Square,
   Users
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 
 import {
@@ -53,7 +54,7 @@ type StarterQuestion = {
   question: string
 }
 
-const LIBRARY_STARTER_QUESTIONS: readonly StarterQuestion[] = [
+const STARTER_QUESTIONS: readonly StarterQuestion[] = [
   {
     icon: CheckSquare,
     title: 'Action items',
@@ -76,35 +77,20 @@ const LIBRARY_STARTER_QUESTIONS: readonly StarterQuestion[] = [
   }
 ] as const
 
-const MEETING_STARTER_QUESTIONS: readonly StarterQuestion[] = [
-  {
-    icon: ListTree,
-    title: 'Decisions',
-    question: 'What were the main decisions made in this call?'
-  },
-  {
-    icon: CheckSquare,
-    title: 'Action items',
-    question: 'Summarize the action items and assignees from this meeting.'
-  },
-  {
-    icon: Sparkles,
-    title: 'Key takeaways',
-    question: 'Give me a quick bulleted summary of the main discussion points.'
-  },
-  {
-    icon: Users,
-    title: 'Follow-ups',
-    question: 'What follow-ups or next steps were agreed upon in this call?'
+const _chatTransport = new DefaultChatTransport<MeetingAssistantUIMessage>({
+  api: MEETING_ASSISTANT_API,
+  body: (): Omit<PostMeetingAssistantRequestBody, 'messages'> => ({
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+  }),
+  credentials: 'include',
+  headers: {
+    'ngrok-skip-browser-warning': 'true'
   }
-] as const
+})
 
 type MeetingAskFathomPanelProps = {
-  meetingId?: string
   disabledReason?: string
   className?: string
-  showIntro?: boolean
-  starterQuestions?: readonly StarterQuestion[]
 }
 
 function getMessageText(message: MeetingAssistantUIMessage) {
@@ -218,33 +204,14 @@ function AssistantMessage({ message }: { message: MeetingAssistantUIMessage }) {
 }
 
 function MeetingAskFathomPanel({
-  meetingId,
   disabledReason,
-  className,
-  showIntro = true,
-  starterQuestions
+  className
 }: MeetingAskFathomPanelProps) {
   const [input, setInput] = useState('')
-  const starters =
-    starterQuestions ??
-    (showIntro ? MEETING_STARTER_QUESTIONS : LIBRARY_STARTER_QUESTIONS)
-
-  const transport = useMemo(
-    () =>
-      new DefaultChatTransport<MeetingAssistantUIMessage>({
-        api: MEETING_ASSISTANT_API,
-        body: meetingId ? { meetingId } : undefined,
-        credentials: 'include',
-        headers: {
-          'ngrok-skip-browser-warning': 'true'
-        }
-      }),
-    [meetingId]
-  )
 
   const { error, messages, regenerate, sendMessage, status, stop } =
     useChat<MeetingAssistantUIMessage>({
-      transport
+      transport: _chatTransport
     })
 
   const busy = status === 'submitted' || status === 'streaming'
@@ -316,7 +283,7 @@ function MeetingAskFathomPanel({
                     </p>
                   </div>
                   <div className="mt-6 grid w-full grid-cols-2 gap-2.5">
-                    {starters.map((item) => {
+                    {STARTER_QUESTIONS.map((item) => {
                       const Icon = item.icon
                       return (
                         <button
@@ -462,9 +429,4 @@ function MeetingAskFathomPanel({
   )
 }
 
-export {
-  LIBRARY_STARTER_QUESTIONS,
-  MEETING_STARTER_QUESTIONS,
-  MeetingAskFathomPanel
-}
-export type { StarterQuestion }
+export { MeetingAskFathomPanel }

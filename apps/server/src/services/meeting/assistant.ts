@@ -1,5 +1,6 @@
 import { embeddingToPgVectorLiteral, generateEmbedding } from '@repo/ai'
 import { prisma, type Prisma } from '@repo/db'
+import { dateToZonedIso } from '@repo/shared-utils/date'
 import {
   MEETING_ASSISTANT_MAX_TURNS,
   type MeetingAssistantToolInput,
@@ -7,6 +8,8 @@ import {
 } from '@repo/shared-validations/meeting-assistant'
 
 const _SECTION_SEARCH_LIMIT = 6
+/** Cosine similarity a section summary needs to be returned. */
+const _MIN_SECTION_SIMILARITY = 0.4
 const _TURN_SEARCH_LIMIT = 10
 const _MAX_TURN_SEARCH_TERMS = 8
 
@@ -20,6 +23,12 @@ type _SectionSearchRow = {
   startTurnIndex: number
   endTurnIndex: number
   startSec: number
+}
+
+/** Who is asking: reads are limited to their meetings, times use their zone. */
+type MeetingAssistantScope = {
+  userId: string
+  timeZone: string
 }
 
 /** The user's meetings the assistant may read. */
@@ -40,10 +49,11 @@ function _toTsQuery(query: string): string | null {
 }
 
 async function searchMeetingSummaries(
-  userId: string,
+  { userId, timeZone }: MeetingAssistantScope,
   { query }: MeetingAssistantToolInput<'searchMeetingSummaries'>
 ): Promise<MeetingAssistantToolOutput<'searchMeetingSummaries'>> {
   const { embedding } = await generateEmbedding(query)
+  const vector = embeddingToPgVectorLiteral(embedding)
 
   const rows = await prisma.$queryRaw<_SectionSearchRow[]>`
     SELECT
@@ -64,20 +74,21 @@ async function searchMeetingSummaries(
       AND m."deletedAt" IS NULL
       AND m."processingStatus" = 'ready'
       AND s.embedding IS NOT NULL
-    ORDER BY s.embedding <=> ${embeddingToPgVectorLiteral(embedding)}::vector
+      AND 1 - (s.embedding <=> ${vector}::vector) > ${_MIN_SECTION_SIMILARITY}
+    ORDER BY s.embedding <=> ${vector}::vector
     LIMIT ${_SECTION_SEARCH_LIMIT}
   `
 
   return {
     sections: rows.map((row) => ({
       ...row,
-      meetingStartTime: row.meetingStartTime.toISOString()
+      meetingStartTime: dateToZonedIso(row.meetingStartTime, timeZone)
     }))
   }
 }
 
 async function getMeetingSummary(
-  userId: string,
+  { userId, timeZone }: MeetingAssistantScope,
   { meetingId }: MeetingAssistantToolInput<'getMeetingSummary'>
 ): Promise<MeetingAssistantToolOutput<'getMeetingSummary'>> {
   const meeting = await prisma.meeting.findFirst({
@@ -106,7 +117,7 @@ async function getMeetingSummary(
     meeting: {
       meetingId,
       meetingTitle: meeting.title,
-      meetingStartTime: meeting.startTime.toISOString(),
+      meetingStartTime: dateToZonedIso(meeting.startTime, timeZone),
       summary: meeting.summary,
       sections: meeting.sections
     }
@@ -114,7 +125,7 @@ async function getMeetingSummary(
 }
 
 async function getTranscriptTurns(
-  userId: string,
+  { userId }: MeetingAssistantScope,
   {
     meetingId,
     startTurnIndex,
@@ -141,7 +152,7 @@ async function getTranscriptTurns(
 }
 
 async function searchTranscriptTurns(
-  userId: string,
+  { userId, timeZone }: MeetingAssistantScope,
   { query }: MeetingAssistantToolInput<'searchTranscriptTurns'>
 ): Promise<MeetingAssistantToolOutput<'searchTranscriptTurns'>> {
   const search = _toTsQuery(query)
@@ -167,61 +178,81 @@ async function searchTranscriptTurns(
       ...turn,
       meetingId: meeting.id,
       meetingTitle: meeting.title,
-      meetingStartTime: meeting.startTime.toISOString()
+      meetingStartTime: dateToZonedIso(meeting.startTime, timeZone)
     }))
   }
 }
 
 async function getMeetingNotes(
-  userId: string,
+  { userId, timeZone }: MeetingAssistantScope,
   { meetingId, kinds }: MeetingAssistantToolInput<'getMeetingNotes'>
 ): Promise<MeetingAssistantToolOutput<'getMeetingNotes'>> {
-  const timedTextSelect = {
-    orderBy: { timestampSec: 'asc' },
-    select: { text: true, timestampSec: true }
-  } satisfies Prisma.MeetingDecisionFindManyArgs
-
   const meeting = await prisma.meeting.findFirst({
     where: { ..._readyMeetingWhere(userId), id: meetingId },
-    select: {
-      actionItems: {
-        orderBy: { timestampSec: 'asc' },
-        select: {
-          owner: true,
-          text: true,
-          timestampSec: true,
-          completed: true
-        }
-      },
-      decisions: timedTextSelect,
-      openQuestions: timedTextSelect,
-      highlights: {
-        orderBy: { timestampSec: 'asc' },
-        select: { timestampSec: true, endTimestampSec: true, note: true }
-      },
-      scratchpadEntries: {
-        orderBy: { timestampSec: 'asc' },
-        select: { timestampSec: true, text: true }
-      }
-    }
+    select: { title: true, startTime: true }
   })
 
   if (!meeting) {
-    return {}
+    return { meeting: null }
   }
 
-  const requested = new Set(kinds)
+  // Only the lists asked for are read. The meeting check above scopes them.
+  const where = { meetingId }
+  const [actionItems, decisions, openQuestions, highlights, scratchpad] =
+    await Promise.all([
+      kinds.includes('actionItems')
+        ? prisma.actionItem.findMany({
+            where,
+            orderBy: { timestampSec: 'asc' },
+            select: {
+              owner: true,
+              text: true,
+              timestampSec: true,
+              completed: true
+            }
+          })
+        : undefined,
+      kinds.includes('decisions')
+        ? prisma.meetingDecision.findMany({
+            where,
+            orderBy: { timestampSec: 'asc' },
+            select: { text: true, timestampSec: true }
+          })
+        : undefined,
+      kinds.includes('openQuestions')
+        ? prisma.meetingOpenQuestion.findMany({
+            where,
+            orderBy: { timestampSec: 'asc' },
+            select: { text: true, timestampSec: true }
+          })
+        : undefined,
+      kinds.includes('highlights')
+        ? prisma.highlight.findMany({
+            where,
+            orderBy: { timestampSec: 'asc' },
+            select: { timestampSec: true, endTimestampSec: true, note: true }
+          })
+        : undefined,
+      kinds.includes('scratchpad')
+        ? prisma.scratchpadEntry.findMany({
+            where,
+            orderBy: { timestampSec: 'asc' },
+            select: { timestampSec: true, text: true }
+          })
+        : undefined
+    ])
 
   return {
-    actionItems: requested.has('actionItems') ? meeting.actionItems : undefined,
-    decisions: requested.has('decisions') ? meeting.decisions : undefined,
-    openQuestions: requested.has('openQuestions')
-      ? meeting.openQuestions
-      : undefined,
-    highlights: requested.has('highlights') ? meeting.highlights : undefined,
-    scratchpad: requested.has('scratchpad')
-      ? meeting.scratchpadEntries
-      : undefined
+    meeting: {
+      meetingId,
+      meetingTitle: meeting.title,
+      meetingStartTime: dateToZonedIso(meeting.startTime, timeZone),
+      actionItems,
+      decisions,
+      openQuestions,
+      highlights,
+      scratchpad
+    }
   }
 }
 
@@ -232,3 +263,4 @@ export {
   searchMeetingSummaries,
   searchTranscriptTurns
 }
+export type { MeetingAssistantScope }

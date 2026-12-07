@@ -1,7 +1,4 @@
-import {
-  createMeetingAssistantAgent,
-  type MeetingAssistantContext
-} from '@repo/ai'
+import { createMeetingAssistantAgent } from '@repo/ai'
 import { postMeetingAssistantRequestBodySchema } from '@repo/api-contract/v1/meeting/assistant'
 import { prisma } from '@repo/db'
 import { pipeAgentUIStreamToResponse, validateUIMessages } from 'ai'
@@ -13,7 +10,8 @@ import {
   getMeetingSummary,
   getTranscriptTurns,
   searchMeetingSummaries,
-  searchTranscriptTurns
+  searchTranscriptTurns,
+  type MeetingAssistantScope
 } from '#src/services/meeting/assistant'
 import { HttpError } from '#src/v1/errors/http-error'
 
@@ -35,7 +33,7 @@ const postMeetingAssistantController = async (
       throw new HttpError(400, 'Invalid assistant request')
     }
 
-    const { messages, meetingId } = bodyResult.data
+    const { messages, timeZone } = bodyResult.data
 
     let validatedMessages: unknown[]
 
@@ -45,53 +43,27 @@ const postMeetingAssistantController = async (
       throw new HttpError(400, 'Invalid chat messages')
     }
 
-    let context: MeetingAssistantContext = { page: 'library' }
+    const readyMeeting = await prisma.meeting.findFirst({
+      where: { deletedAt: null, userId, processingStatus: 'ready' },
+      select: { id: true }
+    })
 
-    if (meetingId) {
-      const meeting = await prisma.meeting.findFirst({
-        where: { deletedAt: null, id: meetingId, userId },
-        select: { title: true, processingStatus: true }
-      })
-
-      if (!meeting) {
-        throw new HttpError(404, 'Meeting not found')
-      }
-
-      if (meeting.processingStatus !== 'ready') {
-        throw new HttpError(
-          409,
-          'Meeting transcripts are not ready for questions yet'
-        )
-      }
-
-      context = {
-        page: 'meeting-detail',
-        meetingId,
-        meetingTitle: meeting.title.trim() || 'Untitled meeting'
-      }
-    } else {
-      const readyMeeting = await prisma.meeting.findFirst({
-        where: { deletedAt: null, userId, processingStatus: 'ready' },
-        select: { id: true }
-      })
-
-      if (!readyMeeting) {
-        throw new HttpError(
-          409,
-          'No processed meetings are ready for questions yet'
-        )
-      }
+    if (!readyMeeting) {
+      throw new HttpError(
+        409,
+        'No processed meetings are ready for questions yet'
+      )
     }
 
+    const scope: MeetingAssistantScope = { userId, timeZone }
     const agent = createMeetingAssistantAgent({
-      context,
+      timeZone,
       deps: {
-        searchMeetingSummaries: (input) =>
-          searchMeetingSummaries(userId, input),
-        getMeetingSummary: (input) => getMeetingSummary(userId, input),
-        getTranscriptTurns: (input) => getTranscriptTurns(userId, input),
-        searchTranscriptTurns: (input) => searchTranscriptTurns(userId, input),
-        getMeetingNotes: (input) => getMeetingNotes(userId, input)
+        searchMeetingSummaries: (input) => searchMeetingSummaries(scope, input),
+        getMeetingSummary: (input) => getMeetingSummary(scope, input),
+        getTranscriptTurns: (input) => getTranscriptTurns(scope, input),
+        searchTranscriptTurns: (input) => searchTranscriptTurns(scope, input),
+        getMeetingNotes: (input) => getMeetingNotes(scope, input)
       }
     })
 

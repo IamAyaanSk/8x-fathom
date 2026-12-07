@@ -1,3 +1,4 @@
+import { dateToZonedDayLabel } from '@repo/shared-utils/date'
 import type { MeetingAssistantUITools } from '@repo/shared-validations/meeting-assistant'
 import { ToolLoopAgent, stepCountIs, type UIMessage } from 'ai'
 
@@ -7,10 +8,7 @@ import {
   type MeetingAssistantToolDeps,
   type MeetingAssistantTools
 } from '../tools/meeting-assistant-tools.js'
-import {
-  buildMeetingAssistantInstructions,
-  type MeetingAssistantContext
-} from './meeting-assistant-prompt.js'
+import { buildMeetingAssistantInstructions } from './meeting-assistant-prompt.js'
 
 type MeetingAssistantUIMessage = UIMessage<
   never,
@@ -19,18 +17,19 @@ type MeetingAssistantUIMessage = UIMessage<
 >
 
 function createMeetingAssistantAgent({
-  context,
+  timeZone,
   deps
 }: {
-  context: MeetingAssistantContext
+  /** The user's IANA time zone. */
+  timeZone: string
   deps: MeetingAssistantToolDeps
 }): ToolLoopAgent<never, MeetingAssistantTools> {
   return new ToolLoopAgent({
     id: 'ask-8x-fathom',
     model: llmModel,
     instructions: buildMeetingAssistantInstructions({
-      context,
-      today: new Date().toISOString().slice(0, 10)
+      today: dateToZonedDayLabel(new Date(), timeZone),
+      timeZone
     }),
     tools: createMeetingAssistantTools(deps),
     stopWhen: stepCountIs(6)
@@ -38,4 +37,4 @@ function createMeetingAssistantAgent({
 }
 
 export { createMeetingAssistantAgent }
-export type { MeetingAssistantContext, MeetingAssistantUIMessage }
+export type { MeetingAssistantUIMessage }

@@ -66,7 +66,6 @@ function MeetingRecordingTabs({
       </TabsContent>
       <TabsContent value="ask" className="pt-6">
         <MeetingAskFathomPanel
-          meetingId={meeting.id}
           disabledReason={
             askReady
               ? undefined

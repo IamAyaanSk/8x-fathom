@@ -25,17 +25,18 @@ const _meetingIdInputSchema = z
   .min(1)
   .describe('Meeting ID from a tool result or the conversation context.')
 
-const _turnIndexInputSchema = z.number().int().min(0)
+const _turnIndexInputSchema = meetingTranscriptTurnSchema.shape.turnIndex
 
 const _meetingRefSchema = z.object({
   meetingId: z.string(),
   meetingTitle: z.string(),
-  meetingStartTime: z.iso.datetime()
+  /** In the user's time zone, with its offset. */
+  meetingStartTime: z.iso.datetime({ offset: true })
 })
 
 const _turnRangeSchema = z.object({
-  startTurnIndex: z.number().int().min(0),
-  endTurnIndex: z.number().int().min(0)
+  startTurnIndex: _turnIndexInputSchema,
+  endTurnIndex: _turnIndexInputSchema
 })
 
 const _turnSchema = meetingTranscriptTurnSchema.pick({
@@ -118,21 +119,30 @@ const meetingAssistantToolSchemas = {
         )
     }),
     output: z.object({
-      actionItems: z
-        .array(
-          meetingActionItemSchema
-            .omit({ id: true })
-            .extend({ owner: z.string().nullable() })
-        )
-        .optional(),
-      decisions: z.array(_timedTextSchema).optional(),
-      openQuestions: z.array(_timedTextSchema).optional(),
-      highlights: z.array(meetingHighlightSchema.omit({ id: true })).optional(),
-      scratchpad: z
-        .array(
-          meetingScratchpadEntrySchema.pick({ timestampSec: true, text: true })
-        )
-        .optional()
+      meeting: _meetingRefSchema
+        .extend({
+          actionItems: z
+            .array(
+              meetingActionItemSchema
+                .omit({ id: true })
+                .extend({ owner: z.string().nullable() })
+            )
+            .optional(),
+          decisions: z.array(_timedTextSchema).optional(),
+          openQuestions: z.array(_timedTextSchema).optional(),
+          highlights: z
+            .array(meetingHighlightSchema.omit({ id: true }))
+            .optional(),
+          scratchpad: z
+            .array(
+              meetingScratchpadEntrySchema.pick({
+                timestampSec: true,
+                text: true
+              })
+            )
+            .optional()
+        })
+        .nullable()
     })
   }
 }

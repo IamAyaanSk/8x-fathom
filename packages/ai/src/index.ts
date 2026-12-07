@@ -9,7 +9,6 @@ export {
 } from './agents/action-items-agent.js'
 export {
   createMeetingAssistantAgent,
-  type MeetingAssistantContext,
   type MeetingAssistantUIMessage
 } from './agents/meeting-assistant-agent.js'
 export { generateMeetingSectionNotes } from './agents/section-notes-agent.js'

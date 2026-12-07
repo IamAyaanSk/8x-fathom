@@ -33,6 +33,7 @@ import {
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 
+import { useIsDemoUser } from '#hooks/use-is-demo'
 import {
   MEETING_ASSISTANT_API,
   type MeetingAssistantUIMessage
@@ -207,6 +208,7 @@ function MeetingAskFathomPanel({
   disabledReason,
   className
 }: MeetingAskFathomPanelProps) {
+  const isDemo = useIsDemoUser()
   const [input, setInput] = useState('')
 
   const { error, messages, regenerate, sendMessage, status, stop } =
@@ -242,7 +244,6 @@ function MeetingAskFathomPanel({
   }
 
   if (disabledReason) {
-    const isDemo = disabledReason.toLowerCase().includes('demo')
     return (
       <div
         className={

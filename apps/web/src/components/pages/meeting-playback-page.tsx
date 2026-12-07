@@ -38,15 +38,20 @@ import { getRecordingElapsedSec } from '#lib/recording-elapsed-sec'
 
 type MeetingPlaybackPageProps = {
   meetingId: string
+  /** Where the player starts, from the `t` search param. */
+  initialTimestampSec?: number
 }
 
-function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
+function MeetingPlaybackPage({
+  meetingId,
+  initialTimestampSec
+}: MeetingPlaybackPageProps) {
   const isDemo = useIsDemoUser()
   const askDisabledReason = useAskFathomDisabledReason()
   const { data, isPending, isError, refetch } = useMeetingDetailQuery(meetingId)
   const enableShare = usePostMeetingShareEnableMutation()
   const nowMs = useNow(1000)
-  const [currentTimeSec, setCurrentTimeSec] = useState(0)
+  const [currentTimeSec, setCurrentTimeSec] = useState(initialTimestampSec ?? 0)
   const [copiedShare, setCopiedShare] = useState(false)
   const seekToRef = useRef<(timestampSec: number) => void>(() => undefined)
 
@@ -311,6 +316,7 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
         <div className="flex flex-col gap-6 lg:sticky lg:top-20">
           <MeetingVideoPlayer
             meeting={meeting}
+            initialTimeSec={initialTimestampSec}
             onSeekReady={handleSeekReady}
             onTimeUpdate={setCurrentTimeSec}
           />

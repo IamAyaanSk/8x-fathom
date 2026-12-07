@@ -18,17 +18,21 @@ const PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const
 
 type MeetingVideoPlayerProps = {
   meeting: MeetingPlaybackMedia
+  /** Where to cue the recording once it loads. It does not autoplay. */
+  initialTimeSec?: number
   onSeekReady: (seekTo: (timestampSec: number) => void) => void
   onTimeUpdate: (currentTimeSec: number) => void
 }
 
 function MeetingVideoPlayer({
   meeting,
+  initialTimeSec,
   onSeekReady,
   onTimeUpdate
 }: MeetingVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const scrubRef = useRef<HTMLDivElement>(null)
+  const initialTimeCuedRef = useRef(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
   const [currentTimeSec, setCurrentTimeSec] = useState(0)
@@ -165,6 +169,10 @@ function MeetingVideoPlayer({
             const video = event.currentTarget
             if (Number.isFinite(video.duration) && video.duration > 0) {
               setDurationSec(Math.floor(video.duration))
+            }
+            if (initialTimeSec != null && !initialTimeCuedRef.current) {
+              initialTimeCuedRef.current = true
+              video.currentTime = initialTimeSec
             }
           }}
           onPlay={() => {

@@ -67,8 +67,8 @@ const postMeetingSummaryGenerateController = async (
       throw new HttpError(404, 'Meeting not found')
     }
 
-    // TODO: meetings processed before section notes (ADR 0016) land here
-    // too. Drop this note once that data is deleted.
+    // The summary is written from section notes. Meetings still processing
+    // and meetings processed before ADR 0016 have none.
     if (meeting.sections.length === 0) {
       throw new HttpError(409, 'Meeting notes are not available yet')
     }

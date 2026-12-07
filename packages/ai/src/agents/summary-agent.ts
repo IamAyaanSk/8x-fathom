@@ -49,7 +49,7 @@ function _buildPrompt(input: MeetingSummaryInput): string {
     ['<sections>', ...sections, '</sections>'].join('\n'),
     _formatList(
       'action_items',
-      // No owner prefix when unknown: deprecated items carry it in the text.
+      // No owner prefix when the transcript names no owner.
       input.actionItems.map((item) =>
         item.owner ? `- ${item.owner}: ${item.text}` : `- ${item.text}`
       )

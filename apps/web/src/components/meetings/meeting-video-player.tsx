@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { formatPlaybackTimestamp } from '#lib/format-playback-timestamp'
 import { formatRecordingDurationLabel } from '#lib/format-recording-duration-label'
+import { findSectionAt } from '#lib/meeting-notes'
 
 const PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const
 
@@ -148,6 +149,7 @@ function MeetingVideoPlayer({
       ? Math.min(100, (currentTimeSec / scrubDuration) * 100)
       : 0
   const playbackRate = PLAYBACK_RATES[playbackRateIndex] ?? 1
+  const currentSection = findSectionAt(meeting.sections, currentTimeSec)
 
   return (
     <div className="bg-card overflow-hidden rounded-xl shadow-xs">
@@ -238,6 +240,19 @@ function MeetingVideoPlayer({
             />
           </div>
 
+          {scrubDuration > 0
+            ? meeting.sections.slice(1).map((section) => (
+                <span
+                  key={section.id}
+                  aria-hidden
+                  className="bg-card absolute top-1/2 h-2.5 w-0.5 -translate-x-1/2 -translate-y-1/2"
+                  style={{
+                    left: `${Math.min(100, (section.startSec / scrubDuration) * 100)}%`
+                  }}
+                />
+              ))
+            : null}
+
           {highlightMarkers.map((highlight) => {
             const startPercent = Math.min(
               100,
@@ -260,7 +275,7 @@ function MeetingVideoPlayer({
 
         {/* Minimal Control Bar */}
         <div className="flex items-center justify-between gap-1 pt-0.5">
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             <Button
               type="button"
               variant="ghost"
@@ -289,10 +304,15 @@ function MeetingVideoPlayer({
                 <Volume2 aria-hidden className="size-3.5" />
               )}
             </Button>
-            <span className="text-muted-foreground pl-1 font-mono text-[11px] tabular-nums">
+            <span className="text-muted-foreground shrink-0 pl-1 font-mono text-[11px] tabular-nums">
               {formatPlaybackTimestamp(currentTimeSec)} /{' '}
               {formatPlaybackTimestamp(scrubDuration)}
             </span>
+            {currentSection ? (
+              <span className="text-muted-foreground min-w-0 truncate text-[11px]">
+                · {currentSection.title}
+              </span>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-1">

@@ -1,12 +1,16 @@
 {
   "name": "@repo/ai",
   "version": "1.0.0",
-  "description": "Vercel AI SDK models, embeddings, and agents",
+  "description": "Vercel AI SDK models, embeddings, agents, and Langfuse tracing",
   "type": "module",
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./telemetry": {
+      "types": "./src/telemetry.ts",
+      "default": "./dist/telemetry.js"
     }
   },
   "scripts": {
@@ -17,6 +21,11 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "catalog:",
+    "@langfuse/otel": "catalog:",
+    "@langfuse/tracing": "catalog:",
+    "@langfuse/vercel-ai-sdk": "catalog:",
+    "@opentelemetry/api": "catalog:",
+    "@opentelemetry/sdk-trace-node": "catalog:",
     "@repo/shared-utils": "workspace:*",
     "@repo/shared-validations": "workspace:*",
     "ai": "catalog:",

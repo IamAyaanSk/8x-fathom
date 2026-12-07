@@ -24,3 +24,4 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0016](0016-transcript-section-notes.md)             | Sections stored with notes written in one LLM call     | Accepted |
 | [0017](0017-section-embeddings-and-notes-summary.md) | Section embeddings; summary written from section notes | Accepted |
 | [0018](0018-meeting-assistant-tools.md)              | Meeting assistant reads notes and turns via five tools | Accepted |
+| [0019](0019-drop-retired-pipeline-data.md)           | Retired pipeline data and code removed                 | Accepted |

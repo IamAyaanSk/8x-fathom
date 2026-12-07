@@ -288,6 +288,11 @@ R2_ENDPOINT='https://your-account-id.r2.cloudflarestorage.com'
 # In production set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (Workers AI) instead.
 LM_STUDIO_BASE_URL='http://localhost:1234/v1'
 LM_STUDIO_API_KEY='lm-studio'
+
+# Optional: Langfuse tracing of AI calls (ADR 0022). Set both keys, or neither to leave tracing off.
+# LANGFUSE_PUBLIC_KEY='pk-lf-...'
+# LANGFUSE_SECRET_KEY='sk-lf-...'
+# LANGFUSE_BASE_URL='https://cloud.langfuse.com' # default (EU); https://us.cloud.langfuse.com for the US
 ```
 
 #### Frontend (`apps/web/.env`)
@@ -325,6 +330,11 @@ R2_ENDPOINT='https://your-account-id.r2.cloudflarestorage.com'
 # In production set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (Workers AI) instead.
 LM_STUDIO_BASE_URL='http://localhost:1234/v1'
 LM_STUDIO_API_KEY='lm-studio'
+
+# Optional: Langfuse tracing of AI calls (ADR 0022). Set both keys, or neither to leave tracing off.
+# LANGFUSE_PUBLIC_KEY='pk-lf-...'
+# LANGFUSE_SECRET_KEY='sk-lf-...'
+# LANGFUSE_BASE_URL='https://cloud.langfuse.com' # default (EU); https://us.cloud.langfuse.com for the US
 ```
 
 ---

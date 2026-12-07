@@ -56,6 +56,7 @@ const patchMeetingActionItemController = async (
       data: { completed: bodyResult.data.completed },
       select: {
         id: true,
+        owner: true,
         text: true,
         timestampSec: true,
         completed: true

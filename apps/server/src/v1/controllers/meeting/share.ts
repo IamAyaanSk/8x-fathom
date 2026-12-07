@@ -17,8 +17,10 @@ import '#src/types/express'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
 import {
   createMeetingShareSlug,
+  getMeetingNotes,
   getMeetingPlaybackUrl,
   getRecordingDurationSec,
+  MEETING_NOTES_SELECT,
   RECORDING_DURATION_SELECT
 } from '#src/services/meeting/index'
 import { HttpError } from '#src/v1/errors/http-error'
@@ -42,6 +44,7 @@ const getMeetingShareDetailController = async (
       where: { deletedAt: null, shareSlug, processingStatus: 'ready' },
       select: {
         ...RECORDING_DURATION_SELECT,
+        ...MEETING_NOTES_SELECT,
         title: true,
         processingStatus: true,
         summary: true,
@@ -54,15 +57,6 @@ const getMeetingShareDetailController = async (
             timestampSec: true,
             endTimestampSec: true,
             note: true
-          }
-        },
-        actionItems: {
-          orderBy: [{ timestampSec: 'asc' }, { createdAt: 'asc' }],
-          select: {
-            id: true,
-            text: true,
-            timestampSec: true,
-            completed: true
           }
         },
         participants: {
@@ -88,6 +82,8 @@ const getMeetingShareDetailController = async (
       throw new HttpError(502, 'Failed to prepare recording playback')
     }
 
+    const notes = await getMeetingNotes(meeting)
+
     res.json({
       success: true,
       message: 'Shared meeting fetched successfully',
@@ -99,7 +95,7 @@ const getMeetingShareDetailController = async (
         recordingDurationSec: getRecordingDurationSec(meeting),
         recordingPlayback,
         highlights: meeting.highlights,
-        actionItems: meeting.actionItems,
+        ...notes,
         participants: meeting.participants.filter(
           (participant) => !isParticipantBot(participant.name)
         )

@@ -1,5 +1,11 @@
+import {
+  traceMeetingProcessing,
+  traceMeetingProcessingStep,
+  type MeetingProcessingResult
+} from '@repo/ai/telemetry'
 import { prisma } from '@repo/db'
 
+import { MAX_PROCESSING_ATTEMPTS } from '#src/constants'
 import { ingestMeetingChatMessages } from '#src/process-pending-meetings/ingest-chat-messages'
 import { ingestMeetingSummary } from '#src/process-pending-meetings/ingest-meeting-summary'
 import { ingestMeetingSectionEmbeddings } from '#src/process-pending-meetings/ingest-section-embeddings'
@@ -15,15 +21,10 @@ async function _isStillProcessing(meetingId: string): Promise<boolean> {
   return meeting?.processingStatus === 'processing'
 }
 
-/**
- * Runs the steps that are still missing, then marks the meeting ready once
- * every marker is set. Otherwise schedules a retry, or fails it at the
- * attempt limit. `attempts` is this run's attempt number.
- */
-export async function processMeeting(
+async function _runProcessingSteps(
   meetingId: string,
   attempts: number
-): Promise<void> {
+): Promise<MeetingProcessingResult> {
   await extendMeetingProcessingLease(meetingId)
 
   // Best-effort: chat messages never block a meeting from being ready.
@@ -34,7 +35,7 @@ export async function processMeeting(
   // A missing, unparseable or too short transcript fails the meeting before
   // any LLM call.
   if (!(await _isStillProcessing(meetingId))) {
-    return
+    return { outcome: 'stopped', errors: turnsError ? [turnsError] : [] }
   }
 
   const errors = turnsError ? [turnsError] : []
@@ -42,7 +43,10 @@ export async function processMeeting(
   // Sections need the stored turns. Without them, the turns error is
   // already recorded.
   if (!turnsError) {
-    const sectionsError = await ingestMeetingTranscriptSections(meetingId)
+    const sectionsError = await traceMeetingProcessingStep(
+      'ingest-transcript-sections',
+      () => ingestMeetingTranscriptSections(meetingId)
+    )
     if (sectionsError) {
       errors.push(sectionsError)
     }
@@ -51,15 +55,20 @@ export async function processMeeting(
   // Section embeddings and the summary need the stored sections.
   const hasSections = errors.length === 0
   if (hasSections) {
-    const sectionEmbeddingsError =
-      await ingestMeetingSectionEmbeddings(meetingId)
+    const sectionEmbeddingsError = await traceMeetingProcessingStep(
+      'ingest-section-embeddings',
+      () => ingestMeetingSectionEmbeddings(meetingId)
+    )
     if (sectionEmbeddingsError) {
       errors.push(sectionEmbeddingsError)
     }
   }
 
   if (hasSections) {
-    const summaryError = await ingestMeetingSummary(meetingId)
+    const summaryError = await traceMeetingProcessingStep(
+      'ingest-meeting-summary',
+      () => ingestMeetingSummary(meetingId)
+    )
     if (summaryError) {
       errors.push(summaryError)
     }
@@ -84,15 +93,47 @@ export async function processMeeting(
     })
 
     if (finished.count > 0) {
-      return
+      return { outcome: 'ready', errors: [] }
     }
   }
+
+  const retryErrors =
+    errors.length > 0 ? errors : ['Processing did not complete']
 
   // Changes nothing if a step failed the meeting meanwhile.
   await scheduleMeetingRetry({
     meetingId,
     status: 'processing',
     attempts,
-    error: errors.join('; ') || 'Processing did not complete'
+    error: retryErrors.join('; ')
   })
+
+  return {
+    outcome: attempts >= MAX_PROCESSING_ATTEMPTS ? 'failed' : 'retry',
+    errors: retryErrors
+  }
+}
+
+/**
+ * Runs the steps that are still missing, then marks the meeting ready once
+ * every marker is set. Otherwise schedules a retry, or fails it at the
+ * attempt limit. `attempts` is this run's attempt number. Each run is one
+ * trace, in the meeting's session.
+ */
+export async function processMeeting(
+  meetingId: string,
+  attempts: number
+): Promise<void> {
+  const meeting = await prisma.meeting.findUnique({
+    where: { id: meetingId },
+    select: { userId: true }
+  })
+  if (!meeting) {
+    return
+  }
+
+  await traceMeetingProcessing(
+    { meetingId, userId: meeting.userId, attempt: attempts },
+    () => _runProcessingSteps(meetingId, attempts)
+  )
 }

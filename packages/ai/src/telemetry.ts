@@ -1,5 +1,10 @@
 import { LangfuseSpanProcessor } from '@langfuse/otel'
-import { LangfuseOtelSpanAttributes } from '@langfuse/tracing'
+import {
+  LangfuseOtelSpanAttributes,
+  propagateAttributes,
+  startActiveObservation,
+  type LangfuseSpanAttributes
+} from '@langfuse/tracing'
 import { LangfuseVercelAiSdkIntegration } from '@langfuse/vercel-ai-sdk'
 import { trace } from '@opentelemetry/api'
 import {
@@ -96,5 +101,95 @@ function markActiveToolCallAsRetriever() {
     ?.setAttribute(LangfuseOtelSpanAttributes.OBSERVATION_TYPE, 'retriever')
 }
 
-export { startAiTelemetry, shutdownAiTelemetry, markActiveToolCallAsRetriever }
-export type { AiTelemetryOptions, LangfuseCredentials }
+type MeetingProcessingTraceContext = {
+  meetingId: string
+  /** The meeting's owner. */
+  userId: string
+  /** This run's attempt number, from 1. */
+  attempt: number
+}
+
+type MeetingProcessingResult = {
+  /**
+   * `ready`: the meeting is done. `retry`: it is scheduled to run again.
+   * `failed`: it hit the attempt limit. `stopped`: a step, or another run,
+   * already ended processing.
+   */
+  outcome: 'ready' | 'retry' | 'failed' | 'stopped'
+  errors: string[]
+}
+
+/** Marks an observation as failed when there are errors. */
+function _errorAttributes(
+  errors: string[]
+): Pick<LangfuseSpanAttributes, 'level' | 'statusMessage'> {
+  if (errors.length === 0) {
+    return {}
+  }
+  return { level: 'ERROR', statusMessage: errors.join('; ') }
+}
+
+/**
+ * Traces one processing attempt of a meeting. Each attempt is one trace,
+ * and every attempt of the same meeting shares a session, so retries read
+ * in order. The steps and AI calls inside `run` nest under it.
+ */
+function traceMeetingProcessing(
+  { meetingId, userId, attempt }: MeetingProcessingTraceContext,
+  run: () => Promise<MeetingProcessingResult>
+): Promise<MeetingProcessingResult> {
+  return propagateAttributes(
+    {
+      traceName: 'process-meeting',
+      sessionId: `meeting:${meetingId}`,
+      userId,
+      metadata: { meetingId, attempt: String(attempt) },
+      tags: attempt > 1 ? ['retry'] : []
+    },
+    () =>
+      startActiveObservation(
+        'process-meeting',
+        async (observation) => {
+          observation.update({ input: { meetingId, attempt } })
+          const result = await run()
+          observation.update({
+            output: result,
+            ..._errorAttributes(result.errors)
+          })
+          return result
+        },
+        { asType: 'chain' }
+      )
+  )
+}
+
+/**
+ * Traces one step of a processing attempt. `run` returns the step's error
+ * message, or null; an error marks the step as failed.
+ */
+function traceMeetingProcessingStep(
+  name: string,
+  run: () => Promise<string | null>
+): Promise<string | null> {
+  return startActiveObservation(name, async (observation) => {
+    const error = await run()
+    if (error) {
+      observation.update(_errorAttributes([error]))
+    }
+    return error
+  })
+}
+
+export {
+  startAiTelemetry,
+  shutdownAiTelemetry,
+  markActiveToolCallAsRetriever,
+  traceMeetingProcessing,
+  traceMeetingProcessingStep
+}
+export type {
+  AiTelemetryOptions,
+  LangfuseCredentials,
+  MeetingProcessingResult,
+  MeetingProcessingTraceContext
+}

@@ -1,6 +1,11 @@
 import { loadEnvFile } from 'node:process'
 
-import { isProductionEnvironment, unsafeValidateEnv } from '@repo/env'
+import {
+  isProductionEnvironment,
+  langfuseEnvShape,
+  refineLangfuseEnv,
+  unsafeValidateEnv
+} from '@repo/env'
 import {
   numericStringSchema,
   trimmedStringWithMinLengthOneSchema
@@ -24,9 +29,12 @@ const envZodSchema = z
     CLOUDFLARE_API_TOKEN: trimmedStringWithMinLengthOneSchema.optional(),
     CLOUDFLARE_ACCOUNT_ID: trimmedStringWithMinLengthOneSchema.optional(),
     LM_STUDIO_BASE_URL: trimmedStringWithMinLengthOneSchema.optional(),
-    LM_STUDIO_API_KEY: trimmedStringWithMinLengthOneSchema.optional()
+    LM_STUDIO_API_KEY: trimmedStringWithMinLengthOneSchema.optional(),
+    ...langfuseEnvShape
   })
   .superRefine((data, ctx) => {
+    refineLangfuseEnv(data, ctx)
+
     if (isProductionEnvironment(data.NODE_ENV)) {
       if (!data.CLOUDFLARE_API_TOKEN) {
         ctx.addIssue({

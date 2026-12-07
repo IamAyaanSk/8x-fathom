@@ -1,4 +1,6 @@
 import '#src/env'
+import '#src/instrumentation'
+import { shutdownAiTelemetry } from '@repo/ai/telemetry'
 import { isDevelopmentEnvironment } from '@repo/env'
 import express, { type Express, type Request, type Response } from 'express'
 import helmet from 'helmet'
@@ -71,6 +73,8 @@ function shutdown() {
     .then(() => reconcileBotStatusTask.stop())
     .then(() => importMeetingArtifactsTask.stop())
     .then(() => pendingProcessingTask.stop())
+    // Exports the spans still buffered.
+    .then(() => shutdownAiTelemetry())
     .finally(() => {
       server.close(() => {
         process.exit(0)

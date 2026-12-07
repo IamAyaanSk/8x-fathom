@@ -1,41 +1,16 @@
-import { usePatchMeetingActionItemMutation } from '@repo/api-client/v1/meetings/hooks'
 import type { MeetingDetail } from '@repo/api-client/v1/meetings/index'
-import { Button } from '@repo/ui-web/components/button'
-import { Tooltip } from '@repo/ui-web/components/tooltip'
-import { cn } from '@repo/ui-web/lib/utils'
-import {
-  Check,
-  Mail,
-  MessageSquare,
-  Sparkles,
-  StickyNote,
-  Users,
-  Video
-} from 'lucide-react'
-import { useState } from 'react'
+import { MessageSquare, StickyNote, Users, Video } from 'lucide-react'
 
 import { MeetingTimestampLink } from '#components/meetings/meeting-timestamp-link'
-import { useIsDemoUser } from '#hooks/use-is-demo'
 import { formatChatMessageTime } from '#lib/format-chat-message-time'
 import { formatPlaybackTimestamp } from '#lib/format-playback-timestamp'
 
 type MeetingDetailSidebarProps = {
   meeting: MeetingDetail
-  meetingId: string
   onSeek: (timestampSec: number) => void
 }
 
-function MeetingDetailSidebar({
-  meeting,
-  meetingId,
-  onSeek
-}: MeetingDetailSidebarProps) {
-  const isDemo = useIsDemoUser()
-  const title =
-    meeting.title.trim().length > 0 ? meeting.title : 'Untitled call'
-  const patchActionItem = usePatchMeetingActionItemMutation()
-  const [copiedFollowUp, setCopiedFollowUp] = useState(false)
-
+function MeetingDetailSidebar({ meeting, onSeek }: MeetingDetailSidebarProps) {
   const highlights = meeting.highlights
     .filter((highlight) => highlight.endTimestampSec != null)
     .sort((left, right) => left.timestampSec - right.timestampSec)
@@ -43,30 +18,6 @@ function MeetingDetailSidebar({
   const scratchpadEntries = [...(meeting.scratchpadEntries ?? [])].sort(
     (left, right) => left.timestampSec - right.timestampSec
   )
-
-  function toggleActionItem(actionItemId: string, completed: boolean) {
-    patchActionItem.mutate({
-      meetingId,
-      actionItemId,
-      completed
-    })
-  }
-
-  async function handleCopyFollowUpEmail() {
-    if (meeting.actionItems.length === 0) {
-      return
-    }
-    const lines = meeting.actionItems.map((item) => {
-      const prefix = item.completed ? '[x]' : '[ ]'
-      return `${prefix} ${item.text}`
-    })
-    const body = `Follow-up from ${title}:\n\n${lines.join('\n')}`
-    await navigator.clipboard.writeText(body)
-    setCopiedFollowUp(true)
-    window.setTimeout(() => {
-      setCopiedFollowUp(false)
-    }, 2000)
-  }
 
   return (
     <aside className="flex flex-col gap-6">
@@ -118,119 +69,7 @@ function MeetingDetailSidebar({
         )}
       </section>
 
-      {/* 2. Action Items (Requirement 6) */}
-      <section className="border-border/60 flex flex-col gap-3 border-t pt-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Check className="text-muted-foreground size-3.5" />
-            <h2 className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
-              Action Items ({meeting.actionItems.length})
-            </h2>
-          </div>
-
-          {meeting.actionItems.length > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-foreground h-6 gap-1 px-2 text-[11px]"
-              onClick={() => {
-                void handleCopyFollowUpEmail()
-              }}
-            >
-              {copiedFollowUp ? (
-                <>
-                  <Check className="size-3 text-emerald-500" />
-                  <span>Copied email</span>
-                </>
-              ) : (
-                <>
-                  <Mail className="size-3" />
-                  <span>Copy email</span>
-                </>
-              )}
-            </Button>
-          ) : null}
-        </div>
-
-        {meeting.actionItems.length === 0 ? (
-          <p className="text-muted-foreground text-xs leading-relaxed">
-            No action items recorded for this call.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2.5">
-            {meeting.actionItems.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-start gap-2.5 text-xs leading-snug"
-              >
-                <Tooltip
-                  content={
-                    isDemo
-                      ? 'Action item updates are unavailable for the demo account. Sign in with Google for complete access.'
-                      : item.completed
-                        ? 'Mark action item incomplete'
-                        : 'Mark action item complete'
-                  }
-                >
-                  <span className="inline-flex">
-                    <button
-                      type="button"
-                      className={cn(
-                        'border-border mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors',
-                        item.completed &&
-                          'border-primary bg-primary text-primary-foreground'
-                      )}
-                      aria-label={
-                        item.completed
-                          ? 'Mark action item incomplete'
-                          : 'Mark action item complete'
-                      }
-                      disabled={patchActionItem.isPending || isDemo}
-                      onClick={() => {
-                        toggleActionItem(item.id, !item.completed)
-                      }}
-                    >
-                      {item.completed ? (
-                        <Check
-                          aria-hidden
-                          className="size-2.5"
-                          strokeWidth={3}
-                        />
-                      ) : null}
-                    </button>
-                  </span>
-                </Tooltip>
-                <div className="min-w-0 flex-1">
-                  <span
-                    className={cn(
-                      'text-foreground/90 block',
-                      item.completed && 'text-muted-foreground line-through'
-                    )}
-                  >
-                    {item.text}
-                  </span>
-                  {item.timestampSec !== null ? (
-                    <div className="mt-1 flex items-center gap-1">
-                      <Sparkles
-                        aria-hidden
-                        className="text-primary/70 size-2.5 shrink-0"
-                      />
-                      <MeetingTimestampLink
-                        timestampSec={item.timestampSec}
-                        onSeek={onSeek}
-                        className="text-primary font-mono text-[11px] tabular-nums hover:underline"
-                      />
-                    </div>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* 3. Chat Messages (Requirement 6) */}
+      {/* 2. Chat Messages (Requirement 6) */}
       <section className="border-border/60 flex flex-col gap-3 border-t pt-5">
         <div className="flex items-center gap-2">
           <MessageSquare className="text-muted-foreground size-3.5" />
@@ -267,7 +106,7 @@ function MeetingDetailSidebar({
         )}
       </section>
 
-      {/* 4. Highlights (Requirement 7) */}
+      {/* 3. Highlights (Requirement 7) */}
       {highlights.length > 0 ? (
         <section className="border-border/60 flex flex-col gap-3 border-t pt-5">
           <div className="flex items-center gap-2">
@@ -319,7 +158,7 @@ function MeetingDetailSidebar({
         </section>
       ) : null}
 
-      {/* 5. Scratchpad Notes (Requirement 7) */}
+      {/* 4. Scratchpad Notes (Requirement 7) */}
       {scratchpadEntries.length > 0 ? (
         <section className="border-border/60 flex flex-col gap-3 border-t pt-5">
           <div className="flex items-center gap-2">

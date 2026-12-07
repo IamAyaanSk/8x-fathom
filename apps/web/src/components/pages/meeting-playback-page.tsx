@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   Check,
   FileText,
+  ListChecks,
   Loader2,
   Share2,
   Sparkles
@@ -25,6 +26,7 @@ import { useCallback, useRef, useState } from 'react'
 import { MeetingAskFathomPanel } from '#components/meetings/meeting-ask-fathom-panel'
 import { MeetingDetailSidebar } from '#components/meetings/meeting-detail-sidebar'
 import { MeetingLivePage } from '#components/meetings/meeting-live-page'
+import { MeetingNotesPanel } from '#components/meetings/meeting-notes-panel'
 import { MeetingSummaryPanel } from '#components/meetings/meeting-summary-panel'
 import { MeetingTranscriptPanel } from '#components/meetings/meeting-transcript-panel'
 import { MeetingVideoPlayer } from '#components/meetings/meeting-video-player'
@@ -225,6 +227,13 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                     <span>AI Summary</span>
                   </TabsTrigger>
                   <TabsTrigger
+                    value="notes"
+                    className="data-active:text-foreground text-muted-foreground h-10 gap-1.5 px-0 text-xs font-semibold tracking-wider uppercase"
+                  >
+                    <ListChecks className="size-3.5" />
+                    <span>Notes</span>
+                  </TabsTrigger>
+                  <TabsTrigger
                     value="transcript"
                     className="data-active:text-foreground text-muted-foreground h-10 gap-1.5 px-0 text-xs font-semibold tracking-wider uppercase"
                   >
@@ -258,6 +267,15 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                     <MeetingAskFathomPanel disabledReason={askDisabledReason} />
                   </div>
                 </div>
+              </TabsContent>
+
+              <TabsContent value="notes" className="mt-6">
+                <MeetingNotesPanel
+                  meeting={meeting}
+                  meetingId={meetingId}
+                  currentTimeSec={currentTimeSec}
+                  onSeek={handleSeek}
+                />
               </TabsContent>
 
               <TabsContent value="transcript" className="mt-6">
@@ -297,11 +315,7 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
             onTimeUpdate={setCurrentTimeSec}
           />
 
-          <MeetingDetailSidebar
-            meeting={meeting}
-            meetingId={meetingId}
-            onSeek={handleSeek}
-          />
+          <MeetingDetailSidebar meeting={meeting} onSeek={handleSeek} />
         </div>
       </div>
     </div>

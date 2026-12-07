@@ -316,7 +316,7 @@ function MeetingSummaryPanel({
               >
                 {copied ? (
                   <>
-                    <Check aria-hidden className="size-3 text-emerald-500" />
+                    <Check aria-hidden className="text-primary size-3" />
                     <span>Copied</span>
                   </>
                 ) : (

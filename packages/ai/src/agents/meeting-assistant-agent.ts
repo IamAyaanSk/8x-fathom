@@ -25,7 +25,8 @@ function createMeetingAssistantAgent({
       timeZone
     }),
     tools: createMeetingAssistantTools(deps),
-    stopWhen: stepCountIs(6)
+    stopWhen: stepCountIs(6),
+    telemetry: { functionId: 'ask-fathom' }
   })
 }
 

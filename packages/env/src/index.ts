@@ -51,3 +51,9 @@ function isProductionEnvironment(envVar: NODE_ENVIRONMENT): boolean {
 }
 
 export { unsafeValidateEnv, isDevelopmentEnvironment, isProductionEnvironment }
+export {
+  langfuseEnvShape,
+  refineLangfuseEnv,
+  getLangfuseCredentials,
+  type LangfuseEnv
+} from './langfuse.js'

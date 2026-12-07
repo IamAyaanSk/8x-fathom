@@ -3,18 +3,27 @@ import { createContext, use } from 'react'
 
 import type { MeetingAssistantUIMessage } from '#lib/meeting-assistant-api'
 
+type MeetingAssistantChatContextValue = {
+  chat: Chat<MeetingAssistantUIMessage>
+  /** Replaces the conversation with an empty one under a new chat id. */
+  startNewChat: () => void
+}
+
 const MeetingAssistantChatContext =
-  createContext<Chat<MeetingAssistantUIMessage> | null>(null)
+  createContext<MeetingAssistantChatContextValue | null>(null)
 
 /** The one Ask Fathom conversation, shared by every page that shows it. */
 function useMeetingAssistantChat() {
-  const chat = use(MeetingAssistantChatContext)
-  if (!chat) {
+  const context = use(MeetingAssistantChatContext)
+  if (!context) {
     throw new Error(
       'useMeetingAssistantChat must be used inside MeetingAssistantChatProvider'
     )
   }
-  return useChat({ chat })
+  return {
+    ...useChat({ chat: context.chat }),
+    startNewChat: context.startNewChat
+  }
 }
 
 export { MeetingAssistantChatContext, useMeetingAssistantChat }

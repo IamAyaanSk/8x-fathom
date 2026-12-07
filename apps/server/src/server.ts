@@ -1,4 +1,6 @@
 import '#src/env'
+import '#src/instrumentation'
+import { shutdownAiTelemetry } from '@repo/ai/telemetry'
 import { isDevelopmentEnvironment } from '@repo/env'
 import { toNodeHandler } from 'better-auth/node'
 import { json } from 'body-parser'
@@ -47,6 +49,18 @@ app.use('/api/v1', v1Router)
 
 app.use(errorMiddleware)
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Example app listening on port ${port}`)
 })
+
+function shutdown() {
+  // Stops new connections. Open streams end with the process.
+  server.close()
+  // Exports the spans still buffered.
+  void shutdownAiTelemetry().finally(() => {
+    process.exit(0)
+  })
+}
+
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

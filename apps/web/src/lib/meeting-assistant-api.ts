@@ -15,7 +15,8 @@ function createMeetingAssistantChat(): Chat<MeetingAssistantUIMessage> {
   return new Chat<MeetingAssistantUIMessage>({
     transport: new DefaultChatTransport<MeetingAssistantUIMessage>({
       api: _MEETING_ASSISTANT_API,
-      body: (): Omit<PostMeetingAssistantRequestBody, 'messages'> => ({
+      // The transport adds the chat `id` and `messages` itself.
+      body: (): Omit<PostMeetingAssistantRequestBody, 'id' | 'messages'> => ({
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
       }),
       credentials: 'include',

@@ -123,12 +123,11 @@ function MeetingAskFathomPanel({
 }: MeetingAskFathomPanelProps) {
   const isDemo = useIsDemoUser()
   const {
-    clearError,
     error,
     messages,
     regenerate,
     sendMessage,
-    setMessages,
+    startNewChat,
     status,
     stop
   } = useMeetingAssistantChat()
@@ -174,11 +173,7 @@ function MeetingAskFathomPanel({
             variant="ghost"
             size="xs"
             className="text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              void stop()
-              setMessages([])
-              clearError()
-            }}
+            onClick={startNewChat}
           >
             <SquarePen aria-hidden />
             New chat

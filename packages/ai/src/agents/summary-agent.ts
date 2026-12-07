@@ -83,7 +83,8 @@ async function generateMeetingSummary(input: MeetingSummaryInput): Promise<{
       template: input.template,
       additionalDirections: input.additionalDirections
     }),
-    prompt: _buildPrompt(input)
+    prompt: _buildPrompt(input),
+    telemetry: { functionId: 'write-meeting-summary' }
   })
 
   const summary = meetingSummarySchema.parse({ summary: text.trim() }).summary

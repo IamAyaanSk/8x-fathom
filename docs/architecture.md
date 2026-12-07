@@ -27,6 +27,7 @@ web (Vite SPA) ──/api──▶ server (Express) ──▶ Postgres + pgvecto
 | Storage  | Cloudflare R2 via `@aws-sdk/client-s3` + presigner                                           |
 | Capture  | MeetingBaas v2 Bot API (`@meeting-baas/sdk`), Deepgram transcription, Svix webhooks          |
 | AI       | Vercel AI SDK 7: Workers AI (prod), LM Studio (dev), 1024-d embeddings                       |
+| Tracing  | Langfuse Cloud over OpenTelemetry ([ADR 0022](decisions/0022-llm-tracing-langfuse.md))       |
 | Tooling  | oxlint (type-aware), oxfmt                                                                   |
 
 ## Packages
@@ -48,9 +49,9 @@ db, ai, r2, meeting-dispatch, env → server, worker
 | `ui-web`                | UI primitives + `globals.css` theme tokens                                             |
 | `database` (`@repo/db`) | Prisma schema, migrations, client singleton                                            |
 | `meeting-dispatch`      | `createBot` + leased dispatch claim ([ADR 0010](decisions/0010-bot-dispatch-lease.md)) |
-| `ai`                    | Models, sections / notes / summary / assistant agents, embeddings                      |
+| `ai`                    | Models, sections / notes / summary / assistant agents, embeddings, Langfuse tracing    |
 | `r2`                    | R2 client, upload-from-URL, presigned GET                                              |
-| `env`                   | `unsafeValidateEnv`, `NODE_ENV` helpers                                                |
+| `env`                   | `unsafeValidateEnv`, `NODE_ENV` helpers, shared Langfuse env                           |
 
 ## Meeting lifecycle
 

@@ -31,3 +31,4 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0023](0023-self-hosted-theme-fonts.md)                     | Theme fonts self-hosted from @fontsource               | Accepted                                              |
 | [0024](0024-ai-markdown-without-images-or-outside-links.md) | AI markdown renders no images and no outside links     | Accepted                                              |
 | [0025](0025-assistant-chat-size-limit.md)                   | The assistant chat has a size limit                    | Accepted                                              |
+| [0026](0026-ai-output-budgets.md)                           | Every AI call has an output token budget               | Accepted                                              |

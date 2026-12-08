@@ -11,12 +11,15 @@ const _COUNTER_THRESHOLD = 0.8
 type MeetingAssistantComposerProps = {
   /** True while a reply is on its way: sending waits, typing does not. */
   busy: boolean
+  /** True when no more messages can be sent, e.g. the chat is full. */
+  disabled?: boolean
   onSend: (text: string) => void
   onStop: () => void
 }
 
 function MeetingAssistantComposer({
   busy,
+  disabled = false,
   onSend,
   onStop
 }: MeetingAssistantComposerProps) {
@@ -25,7 +28,7 @@ function MeetingAssistantComposer({
   const showCounter = input.length >= _MAX_MESSAGE_LENGTH * _COUNTER_THRESHOLD
 
   function submit() {
-    if (!message || busy) {
+    if (!message || busy || disabled) {
       return
     }
     onSend(message)
@@ -56,6 +59,7 @@ function MeetingAssistantComposer({
           }
         }}
         rows={1}
+        disabled={disabled}
         maxLength={_MAX_MESSAGE_LENGTH}
         placeholder="Ask about your meetings…"
         aria-label="Message Ask Fathom"
@@ -90,7 +94,7 @@ function MeetingAssistantComposer({
           <Button
             type="submit"
             size="icon-sm"
-            disabled={!message}
+            disabled={!message || disabled}
             aria-label="Send message"
           >
             <ArrowUp aria-hidden className="size-4" />

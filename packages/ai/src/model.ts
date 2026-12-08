@@ -3,6 +3,7 @@ import {
   extractJsonMiddleware,
   wrapLanguageModel,
   type EmbeddingModel,
+  type FinishReason,
   type LanguageModel
 } from 'ai'
 import { createWorkersAI } from 'workers-ai-provider'
@@ -62,3 +63,30 @@ export const embeddingModel: EmbeddingModel =
   process.env.NODE_ENV === 'production'
     ? cloudflareAI.textEmbeddingModel('@cf/qwen/qwen3-embedding-0.6b')
     : lmstudio.embeddingModel('text-embedding-qwen3-embedding-0.6b')
+
+/**
+ * Most tokens each AI call may write. Workers AI defaults to 256, which cuts
+ * structured output short (ADR 0026). The models reason before answering and
+ * reasoning counts here: on a 24-turn meeting it was over 80% of the output,
+ * so each budget is several times the answer it allows. The assistant's
+ * budget is per step.
+ */
+export const AI_MAX_OUTPUT_TOKENS = {
+  transcriptSections: 8192,
+  sectionNotes: 16_384,
+  meetingSummary: 4096,
+  meetingAssistant: 4096
+} as const
+
+/**
+ * Throws when a call stopped at its output token budget, so a cut-off result
+ * is retried instead of stored. `what` names the output, e.g. `Section notes`.
+ */
+export function assertOutputWithinBudget(
+  finishReason: FinishReason,
+  what: string
+): void {
+  if (finishReason === 'length') {
+    throw new Error(`${what} hit the output token limit`)
+  }
+}

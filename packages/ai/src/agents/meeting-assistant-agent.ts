@@ -1,7 +1,7 @@
 import { dateToZonedDayLabel } from '@repo/shared-utils/date'
 import { ToolLoopAgent, stepCountIs } from 'ai'
 
-import { llmModel } from '../model.js'
+import { AI_MAX_OUTPUT_TOKENS, llmModel } from '../model.js'
 import {
   createMeetingAssistantTools,
   type MeetingAssistantToolDeps,
@@ -20,6 +20,7 @@ function createMeetingAssistantAgent({
   return new ToolLoopAgent({
     id: 'ask-8x-fathom',
     model: llmModel,
+    maxOutputTokens: AI_MAX_OUTPUT_TOKENS.meetingAssistant,
     instructions: buildMeetingAssistantInstructions({
       today: dateToZonedDayLabel(new Date(), timeZone),
       timeZone

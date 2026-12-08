@@ -9,6 +9,7 @@
 | System, stack, packages, meeting lifecycle | [docs/architecture.md](docs/architecture.md) |
 | Code rules, adding an endpoint             | [docs/conventions.md](docs/conventions.md)   |
 | Why things are the way they are            | [docs/decisions/](docs/decisions/README.md)  |
+| Known weak spots to revisit if they break  | [docs/known-issues.md](docs/known-issues.md) |
 | Setup and env                              | [README.md](README.md)                       |
 
 ## Commands

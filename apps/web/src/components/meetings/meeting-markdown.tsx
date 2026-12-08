@@ -1,5 +1,6 @@
 import { cn } from '@repo/ui-web/lib/utils'
-import { type Components, Streamdown } from 'streamdown'
+import type { ComponentProps } from 'react'
+import { type Components, type ExtraProps, Streamdown } from 'streamdown'
 
 type MeetingMarkdownProps = {
   children: string
@@ -17,6 +18,48 @@ const _PROSE_CLASSES = [
   '[&_blockquote]:border-border [&_blockquote]:text-muted-foreground [&_blockquote]:border-l-2 [&_blockquote]:ps-3 [&_blockquote]:not-italic'
 ].join(' ')
 
+/** True when `href` points into this app, such as `/meetings/abc`. */
+function _isSameOriginHref(href: string | undefined): boolean {
+  if (!href) {
+    return false
+  }
+  try {
+    return (
+      new URL(href, window.location.origin).origin === window.location.origin
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Images are never rendered: the markdown comes from AI output over meeting
+ * content, and an image URL would leak data to its host on render (ADR 0024).
+ */
+function _SafeImage(_props: ComponentProps<'img'> & ExtraProps) {
+  return null
+}
+
+/** Links render only within this app. Others show as plain text (ADR 0024). */
+function _SafeLink({
+  href,
+  children,
+  className
+}: ComponentProps<'a'> & ExtraProps) {
+  if (!_isSameOriginHref(href)) {
+    return <span>{children}</span>
+  }
+
+  return (
+    <a
+      href={href}
+      className={cn('text-primary underline underline-offset-2', className)}
+    >
+      {children}
+    </a>
+  )
+}
+
 /** Markdown from the pipeline or the assistant, safe to render mid-stream. */
 function MeetingMarkdown({
   children,
@@ -29,7 +72,8 @@ function MeetingMarkdown({
       className={cn(_PROSE_CLASSES, className)}
       isAnimating={isAnimating}
       controls={false}
-      components={components}
+      // Last, so a caller can never turn images or outside links back on.
+      components={{ ...components, img: _SafeImage, a: _SafeLink }}
     >
       {children}
     </Streamdown>

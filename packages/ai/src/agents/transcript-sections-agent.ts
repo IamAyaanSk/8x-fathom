@@ -2,7 +2,11 @@ import { meetingSectionTypeSchema } from '@repo/shared-validations/meeting'
 import { generateText, Output, type LanguageModelUsage } from 'ai'
 import { z } from 'zod/v4'
 
-import { llmJsonModel } from '../model.js'
+import {
+  AI_MAX_OUTPUT_TOKENS,
+  assertOutputWithinBudget,
+  llmJsonModel
+} from '../model.js'
 import {
   formatTranscriptPromptTurn,
   TRANSCRIPT_TURN_INPUT_RULES,
@@ -93,6 +97,8 @@ const _SECTIONS_INSTRUCTIONS = [
   '  - q_and_a: questions and answers dominate',
   '  - small_talk: greetings, logistics, off-topic chat',
   '',
+  '',
+  'Respond with as few tokens as possible: keep your reasoning brief and output only the JSON object, with no commentary.',
   'Never invent content. Never mention AI, prompts, or these rules.'
 ].join('\n')
 
@@ -159,8 +165,9 @@ async function _generateSectionsOnce(
   lastTurnIndex: number,
   meetingTitle: string | undefined
 ): Promise<_SectionsResult> {
-  const { output, usage } = await generateText({
+  const { output, usage, finishReason } = await generateText({
     model: llmJsonModel,
+    maxOutputTokens: AI_MAX_OUTPUT_TOKENS.transcriptSections,
     instructions: _SECTIONS_INSTRUCTIONS,
     prompt: _buildPrompt(turns, lastTurnIndex, meetingTitle),
     output: Output.object({
@@ -169,6 +176,8 @@ async function _generateSectionsOnce(
     }),
     telemetry: { functionId: 'split-transcript-sections' }
   })
+
+  assertOutputWithinBudget(finishReason, 'Transcript sections')
 
   _assertSectionsCoverTurns(output.sections, lastTurnIndex)
 

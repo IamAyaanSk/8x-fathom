@@ -1,9 +1,18 @@
 import { Chat } from '@ai-sdk/react'
-import type { PostMeetingAssistantRequestBody } from '@repo/api-contract/v1/meeting/assistant'
+import {
+  MEETING_ASSISTANT_MAX_REQUEST_BYTES,
+  type PostMeetingAssistantRequestBody
+} from '@repo/api-contract/v1/meeting/assistant'
 import type { MeetingAssistantUITools } from '@repo/shared-validations/meeting-assistant'
 import { DefaultChatTransport, type UIDataTypes, type UIMessage } from 'ai'
 
 const _MEETING_ASSISTANT_API = '/api/v1/meetings/assistant'
+
+/**
+ * Room kept for the next request beyond the conversation so far: one
+ * composer message (300 characters, at most 4 bytes each) and the envelope.
+ */
+const _NEXT_REQUEST_HEADROOM_BYTES = 8 * 1024
 
 type MeetingAssistantUIMessage = UIMessage<
   unknown,
@@ -27,4 +36,21 @@ function createMeetingAssistantChat(): Chat<MeetingAssistantUIMessage> {
   })
 }
 
-export { createMeetingAssistantChat, type MeetingAssistantUIMessage }
+/**
+ * True when the conversation is too large to send another message: every
+ * request resends it, and the server caps request size (ADR 0025).
+ */
+function isMeetingAssistantChatFull(
+  messages: MeetingAssistantUIMessage[]
+): boolean {
+  const bytes = new TextEncoder().encode(JSON.stringify(messages)).length
+  return (
+    bytes > MEETING_ASSISTANT_MAX_REQUEST_BYTES - _NEXT_REQUEST_HEADROOM_BYTES
+  )
+}
+
+export {
+  createMeetingAssistantChat,
+  isMeetingAssistantChatFull,
+  type MeetingAssistantUIMessage
+}

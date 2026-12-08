@@ -28,3 +28,4 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0020](0020-archive-overlay-removed.md)              | Archive overlay removed                                | Accepted                                              |
 | [0021](0021-meeting-notes-in-the-web-app.md)         | Meeting notes in the web app; answers cite sources     | Accepted                                              |
 | [0022](0022-llm-tracing-langfuse.md)                 | AI calls traced in Langfuse Cloud                      | Accepted                                              |
+| [0023](0023-self-hosted-theme-fonts.md)              | Theme fonts self-hosted from @fontsource               | Accepted                                              |

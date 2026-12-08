@@ -1,65 +1,27 @@
 import { Link } from '@tanstack/react-router'
-import { Waves } from 'lucide-react'
 
+import { BrandMark } from '#components/layout/brand-mark'
 import { MadeWithLoveByAyaan } from '#components/layout/made-with-love-by-ayaan'
 
 function LandingFooter() {
   return (
-    <footer className="border-border/50 bg-background/80 relative mt-14 border-t sm:mt-20">
-      <div className="via-primary/30 pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent" />
-
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="flex flex-col items-center justify-between gap-8 sm:flex-row">
-          <div className="flex flex-col items-center gap-2 sm:items-start">
-            <Link to="/" className="flex items-center gap-2.5">
-              <Waves className="text-primary size-5" strokeWidth={2.25} />
-              <span className="text-foreground text-sm font-semibold tracking-[0.2em]">
-                8X FATHOM
-              </span>
-            </Link>
-            <p className="text-muted-foreground text-xs">
-              Autonomous meeting intelligence for Google Meet.
-            </p>
-          </div>
-
-          <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-8 text-xs">
-            <a
-              href="#showcase"
-              className="hover:text-foreground transition-colors"
-            >
-              Showcase
-            </a>
-            <a
-              href="#how-it-works"
-              className="hover:text-foreground transition-colors"
-            >
-              How it works
-            </a>
-            <a
-              href="#capabilities"
-              className="hover:text-foreground transition-colors"
-            >
-              Capabilities
-            </a>
-            <Link
-              to="/privacy"
-              className="hover:text-foreground transition-colors"
-            >
-              Privacy Policy
-            </Link>
-            <Link
-              to="/terms"
-              className="hover:text-foreground transition-colors"
-            >
-              Terms of Service
-            </Link>
-          </div>
-        </div>
-
-        <div className="border-border/40 text-muted-foreground mt-10 flex flex-col items-center justify-between gap-4 border-t pt-8 text-xs sm:flex-row">
-          <p>© {new Date().getFullYear()} 8x Fathom. All rights reserved.</p>
-          <MadeWithLoveByAyaan />
-        </div>
+    <footer className="border-border/60 border-t">
+      <div className="text-muted-foreground mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-10 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <Link to="/" aria-label="8x Fathom home" className="text-foreground">
+          <BrandMark />
+        </Link>
+        <nav className="flex gap-6">
+          <Link
+            to="/privacy"
+            className="hover:text-foreground transition-colors"
+          >
+            Privacy
+          </Link>
+          <Link to="/terms" className="hover:text-foreground transition-colors">
+            Terms
+          </Link>
+        </nav>
+        <MadeWithLoveByAyaan />
       </div>
     </footer>
   )

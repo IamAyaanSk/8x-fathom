@@ -2,7 +2,11 @@ import type { MeetingTranscriptTurn } from '@repo/shared-validations/meeting'
 import { generateText, Output, type LanguageModelUsage } from 'ai'
 import { z } from 'zod/v4'
 
-import { llmJsonModel } from '../model.js'
+import {
+  AI_MAX_OUTPUT_TOKENS,
+  assertOutputWithinBudget,
+  llmJsonModel
+} from '../model.js'
 import type { MeetingTranscriptSection } from './transcript-sections-agent.js'
 import {
   formatTranscriptPromptTurn,
@@ -239,8 +243,9 @@ async function generateMeetingSectionNotes({
     throw new Error('Transcript has no sections')
   }
 
-  const { output, usage } = await generateText({
+  const { output, usage, finishReason } = await generateText({
     model: llmJsonModel,
+    maxOutputTokens: AI_MAX_OUTPUT_TOKENS.sectionNotes,
     instructions: _SECTION_NOTES_INSTRUCTIONS,
     prompt: _buildPrompt(sections, meetingTitle),
     output: Output.object({
@@ -249,6 +254,8 @@ async function generateMeetingSectionNotes({
     }),
     telemetry: { functionId: 'write-section-notes' }
   })
+
+  assertOutputWithinBudget(finishReason, 'Section notes')
 
   return {
     sections: _mergeSectionNotes(sections, output.sections),

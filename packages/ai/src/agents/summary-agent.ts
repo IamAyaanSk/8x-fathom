@@ -2,7 +2,11 @@ import type { SummaryTemplateId } from '@repo/shared-validations/summary'
 import { generateText, type LanguageModelUsage } from 'ai'
 import { z } from 'zod/v4'
 
-import { llmModel } from '../model.js'
+import {
+  AI_MAX_OUTPUT_TOKENS,
+  assertOutputWithinBudget,
+  llmModel
+} from '../model.js'
 import type { MeetingSectionNotes } from './section-notes-agent.js'
 import { buildMeetingSummarySystemPrompt } from './summary-templates.js'
 
@@ -77,8 +81,9 @@ async function generateMeetingSummary(input: MeetingSummaryInput): Promise<{
     throw new Error('Meeting has no sections')
   }
 
-  const { text, usage } = await generateText({
+  const { text, usage, finishReason } = await generateText({
     model: llmModel,
+    maxOutputTokens: AI_MAX_OUTPUT_TOKENS.meetingSummary,
     system: buildMeetingSummarySystemPrompt({
       template: input.template,
       additionalDirections: input.additionalDirections
@@ -86,6 +91,9 @@ async function generateMeetingSummary(input: MeetingSummaryInput): Promise<{
     prompt: _buildPrompt(input),
     telemetry: { functionId: 'write-meeting-summary' }
   })
+
+  // A cut-off summary would otherwise be saved as if complete.
+  assertOutputWithinBudget(finishReason, 'Meeting summary')
 
   const summary = meetingSummarySchema.parse({ summary: text.trim() }).summary
 

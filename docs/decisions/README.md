@@ -32,3 +32,4 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0024](0024-ai-markdown-without-images-or-outside-links.md) | AI markdown renders no images and no outside links     | Accepted                                              |
 | [0025](0025-assistant-chat-size-limit.md)                   | The assistant chat has a size limit                    | Accepted                                              |
 | [0026](0026-ai-output-budgets.md)                           | Every AI call has an output token budget               | Accepted                                              |
+| [0027](0027-glm-5-3-flash-in-production.md)                 | GLM-5.3 Flash is the production LLM                    | Accepted                                              |

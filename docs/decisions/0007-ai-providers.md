@@ -1,6 +1,6 @@
 # 0007. Cloudflare Workers AI in prod, LM Studio in dev
 
-- **Status:** Accepted
+- **Status:** Accepted; the production LLM is superseded by [0027](0027-glm-5-3-flash-in-production.md)
 - **Date:** 2026-09-16
 
 ## Context

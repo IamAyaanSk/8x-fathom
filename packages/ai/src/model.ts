@@ -45,7 +45,7 @@ const lmstudio = createOpenAICompatible({
 
 const _baseLlmModel =
   process.env.NODE_ENV === 'production'
-    ? cloudflareAI('@cf/zai-org/glm-4.7-flash')
+    ? cloudflareAI('@cf/zai-org/glm-5.3-flash')
     : lmstudio('nvidia/nemotron-3-nano-4b')
 
 export const llmModel: LanguageModel = _baseLlmModel

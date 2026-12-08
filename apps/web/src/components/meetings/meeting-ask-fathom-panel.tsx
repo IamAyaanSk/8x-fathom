@@ -28,7 +28,10 @@ import {
 import type { MeetingAssistantNavigation } from '#components/meetings/meeting-assistant-sources'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import { useMeetingAssistantChat } from '#hooks/use-meeting-assistant-chat'
-import type { MeetingAssistantUIMessage } from '#lib/meeting-assistant-api'
+import {
+  isMeetingAssistantChatFull,
+  type MeetingAssistantUIMessage
+} from '#lib/meeting-assistant-api'
 import { collectMeetingRefs } from '#lib/meeting-assistant-sources'
 
 const _STARTER_QUESTIONS = [
@@ -150,11 +153,13 @@ function MeetingAskFathomPanel({
   }
 
   const busy = status === 'submitted' || status === 'streaming'
+  // Measured only between replies: the size is checked before the next send.
+  const chatFull = !busy && isMeetingAssistantChatFull(messages)
   const refs = collectMeetingRefs(messages)
   const lastMessage = messages.at(-1)
 
   function ask(text: string) {
-    if (busy) {
+    if (busy || chatFull) {
       return
     }
     void sendMessage({ text })
@@ -234,7 +239,29 @@ function MeetingAskFathomPanel({
                 </MessageScrollerItem>
               ) : null}
 
-              {error ? (
+              {chatFull ? (
+                <MessageScrollerItem messageId="assistant-chat-full">
+                  <div
+                    role="status"
+                    className="border-border bg-muted/50 flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5"
+                  >
+                    <p className="text-muted-foreground text-xs leading-relaxed">
+                      This chat is full. Start a new chat to keep asking.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={startNewChat}
+                    >
+                      <SquarePen aria-hidden />
+                      New chat
+                    </Button>
+                  </div>
+                </MessageScrollerItem>
+              ) : null}
+
+              {error && !chatFull ? (
                 <MessageScrollerItem messageId="assistant-error">
                   <div
                     role="alert"
@@ -264,6 +291,7 @@ function MeetingAskFathomPanel({
 
       <MeetingAssistantComposer
         busy={busy}
+        disabled={chatFull}
         onSend={ask}
         onStop={() => {
           void stop()

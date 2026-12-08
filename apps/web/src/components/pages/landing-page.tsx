@@ -1,6 +1,7 @@
 import { LandingFeatures } from '#components/landing/landing-features'
 import { LandingFooter } from '#components/landing/landing-footer'
 import { LandingHero } from '#components/landing/landing-hero'
+import { LandingLifecycle } from '#components/landing/landing-lifecycle'
 import { LandingNavbar } from '#components/landing/landing-navbar'
 import { LandingShowcaseCard } from '#components/landing/landing-showcase-card'
 import { authClient } from '#lib/auth-client'
@@ -14,6 +15,7 @@ function LandingPage() {
       <LandingNavbar isAuthenticated={isAuthenticated} />
       <main className="flex-1">
         <LandingHero isAuthenticated={isAuthenticated} />
+        <LandingLifecycle />
         <LandingShowcaseCard />
         <LandingFeatures isAuthenticated={isAuthenticated} />
       </main>

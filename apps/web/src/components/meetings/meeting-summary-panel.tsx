@@ -4,8 +4,9 @@ import { isFailedMeetingUiPhase } from '@repo/shared-utils/meeting'
 import { Button } from '@repo/ui-web/components/button'
 import { Tooltip } from '@repo/ui-web/components/tooltip'
 import { Check, Copy, Loader2, Sparkles } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { MeetingMarkdown } from '#components/meetings/meeting-markdown'
 import {
   MeetingRecreateSummaryDialog,
   type MeetingRecreateSummarySubmit
@@ -17,7 +18,6 @@ type MeetingSummaryPanelProps = {
   canRecreateSummary: boolean
   recreateDisabledReason?: string
   readOnly?: boolean
-  onSeek?: (timestampSec: number) => void
 }
 
 function useStreamedText(text: string | null | undefined, speedMs = 16) {
@@ -78,104 +78,6 @@ function useStreamedText(text: string | null | undefined, speedMs = 16) {
   const displayedText = text ? text.slice(0, displayedLength) : ''
 
   return { displayedText, isStreaming, skip, replay }
-}
-
-function _renderSummaryBody(body: string, isStreaming = false) {
-  const lines = body.split('\n')
-  const elements: ReactNode[] = []
-  let listItems: string[] = []
-
-  function flushList() {
-    if (listItems.length === 0) {
-      return
-    }
-    elements.push(
-      <ul
-        key={`list-${elements.length}`}
-        className="text-foreground/90 flex flex-col gap-2 pl-1 text-sm leading-relaxed"
-      >
-        {listItems.map((item, idx) => (
-          <li key={idx} className="flex gap-2">
-            <span className="text-muted-foreground select-none" aria-hidden>
-              •
-            </span>
-            <span>{item.replace(/^[-*]\s*/, '')}</span>
-          </li>
-        ))}
-      </ul>
-    )
-    listItems = []
-  }
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!
-    const trimmed = line.trim()
-    const isLastLine = i === lines.length - 1
-
-    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-      listItems.push(trimmed)
-      continue
-    }
-
-    flushList()
-    if (trimmed.length > 0) {
-      elements.push(
-        <p
-          key={`p-${elements.length}-${trimmed.slice(0, 12)}`}
-          className="text-foreground/90 text-sm leading-relaxed"
-        >
-          {trimmed}
-          {isStreaming && isLastLine ? (
-            <span
-              className="bg-primary/80 ml-1 inline-block h-3.5 w-1.5 animate-pulse rounded-xs align-middle"
-              aria-hidden
-            />
-          ) : null}
-        </p>
-      )
-    }
-  }
-  flushList()
-
-  return elements
-}
-
-function _renderSummaryMarkdown(summary: string, isStreaming = false) {
-  const sections = summary
-    .split(/^## /m)
-    .filter((part) => part.trim().length > 0)
-
-  if (sections.length <= 1 && !summary.includes('## ')) {
-    return (
-      <div className="flex flex-col gap-3">
-        {_renderSummaryBody(summary, isStreaming)}
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-6">
-      {sections.map((section, sIdx) => {
-        const [headingLine, ...bodyLines] = section.split('\n')
-        const heading = headingLine?.trim() ?? 'Summary'
-        const body = bodyLines.join('\n').trim()
-        const isLastSection = sIdx === sections.length - 1
-
-        return (
-          <section key={heading} className="flex flex-col gap-2.5">
-            <h3 className="text-foreground font-sans text-base font-semibold tracking-tight">
-              {heading}
-            </h3>
-            {body.length > 0 ? (
-              <div className="flex flex-col gap-2.5">
-                {_renderSummaryBody(body, isStreaming && isLastSection)}
-              </div>
-            ) : null}
-          </section>
-        )
-      })}
-    </div>
-  )
 }
 
 function _summaryGenerateErrorMessage(error: Error): string {
@@ -317,7 +219,7 @@ function MeetingSummaryPanel({
               >
                 {copied ? (
                   <>
-                    <Check aria-hidden className="size-3 text-emerald-500" />
+                    <Check aria-hidden className="text-primary size-3" />
                     <span>Copied</span>
                   </>
                 ) : (
@@ -367,7 +269,9 @@ function MeetingSummaryPanel({
             </div>
           )
         ) : (
-          _renderSummaryMarkdown(displayedText, isStreaming)
+          <MeetingMarkdown isAnimating={isStreaming}>
+            {displayedText}
+          </MeetingMarkdown>
         )}
       </div>
 

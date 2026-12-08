@@ -1,50 +1,34 @@
-import {
-  ToolLoopAgent,
-  stepCountIs,
-  type InferUITools,
-  type UIMessage
-} from 'ai'
+import { dateToZonedDayLabel } from '@repo/shared-utils/date'
+import { ToolLoopAgent, stepCountIs } from 'ai'
 
-import { llmModel } from '../model.js'
+import { AI_MAX_OUTPUT_TOKENS, llmModel } from '../model.js'
 import {
-  createMeetingRagTools,
-  type MeetingRagSearchDeps,
-  type MeetingRagTools
-} from '../tools/meeting-rag-tools.js'
-import {
-  buildMeetingAssistantInstructions,
-  type MeetingAssistantContext
-} from './meeting-assistant-prompt.js'
-
-type MeetingAssistantUIMessage = UIMessage<
-  never,
-  never,
-  InferUITools<MeetingRagTools>
->
+  createMeetingAssistantTools,
+  type MeetingAssistantToolDeps,
+  type MeetingAssistantTools
+} from '../tools/meeting-assistant-tools.js'
+import { buildMeetingAssistantInstructions } from './meeting-assistant-prompt.js'
 
 function createMeetingAssistantAgent({
-  context,
-  meetingTitle,
+  timeZone,
   deps
 }: {
-  context: MeetingAssistantContext
-  meetingTitle: string
-  deps: MeetingRagSearchDeps
-}): ToolLoopAgent<never, MeetingRagTools> {
-  const tools = createMeetingRagTools(deps)
-
+  /** The user's IANA time zone. */
+  timeZone: string
+  deps: MeetingAssistantToolDeps
+}): ToolLoopAgent<never, MeetingAssistantTools> {
   return new ToolLoopAgent({
     id: 'ask-8x-fathom',
     model: llmModel,
+    maxOutputTokens: AI_MAX_OUTPUT_TOKENS.meetingAssistant,
     instructions: buildMeetingAssistantInstructions({
-      context,
-      meetingTitle
+      today: dateToZonedDayLabel(new Date(), timeZone),
+      timeZone
     }),
-    tools,
-    activeTools: ['searchAllMeetBase'],
-    stopWhen: stepCountIs(5)
+    tools: createMeetingAssistantTools(deps),
+    stopWhen: stepCountIs(6),
+    telemetry: { functionId: 'ask-fathom' }
   })
 }
 
 export { createMeetingAssistantAgent }
-export type { MeetingAssistantContext, MeetingAssistantUIMessage }

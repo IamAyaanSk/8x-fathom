@@ -1,30 +1,56 @@
-import type { InferUITools, Tool, UIMessage } from 'ai'
+import { Chat } from '@ai-sdk/react'
+import {
+  MEETING_ASSISTANT_MAX_REQUEST_BYTES,
+  type PostMeetingAssistantRequestBody
+} from '@repo/api-contract/v1/meeting/assistant'
+import type { MeetingAssistantUITools } from '@repo/shared-validations/meeting-assistant'
+import { DefaultChatTransport, type UIDataTypes, type UIMessage } from 'ai'
 
-const MEETING_ASSISTANT_API = '/api/v1/meetings/assistant'
+const _MEETING_ASSISTANT_API = '/api/v1/meetings/assistant'
 
-type MeetingRagSearchInput = {
-  query: string
-  topK?: number
-}
-
-type MeetingRagSearchResult = {
-  snippets: {
-    meetingTitle: string
-    startSec: number
-    endSec: number
-    speaker: string | null
-    excerpt: string
-  }[]
-}
-
-type MeetingAssistantTools = {
-  searchAllMeetBase: Tool<MeetingRagSearchInput, MeetingRagSearchResult>
-}
+/**
+ * Room kept for the next request beyond the conversation so far: one
+ * composer message (300 characters, at most 4 bytes each) and the envelope.
+ */
+const _NEXT_REQUEST_HEADROOM_BYTES = 8 * 1024
 
 type MeetingAssistantUIMessage = UIMessage<
-  never,
-  never,
-  InferUITools<MeetingAssistantTools>
+  unknown,
+  UIDataTypes,
+  MeetingAssistantUITools
 >
 
-export { MEETING_ASSISTANT_API, type MeetingAssistantUIMessage }
+function createMeetingAssistantChat(): Chat<MeetingAssistantUIMessage> {
+  return new Chat<MeetingAssistantUIMessage>({
+    transport: new DefaultChatTransport<MeetingAssistantUIMessage>({
+      api: _MEETING_ASSISTANT_API,
+      // The transport adds the chat `id` and `messages` itself.
+      body: (): Omit<PostMeetingAssistantRequestBody, 'id' | 'messages'> => ({
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+      }),
+      credentials: 'include',
+      headers: {
+        'ngrok-skip-browser-warning': 'true'
+      }
+    })
+  })
+}
+
+/**
+ * True when the conversation is too large to send another message: every
+ * request resends it, and the server caps request size (ADR 0025).
+ */
+function isMeetingAssistantChatFull(
+  messages: MeetingAssistantUIMessage[]
+): boolean {
+  const bytes = new TextEncoder().encode(JSON.stringify(messages)).length
+  return (
+    bytes > MEETING_ASSISTANT_MAX_REQUEST_BYTES - _NEXT_REQUEST_HEADROOM_BYTES
+  )
+}
+
+export {
+  createMeetingAssistantChat,
+  isMeetingAssistantChatFull,
+  type MeetingAssistantUIMessage
+}

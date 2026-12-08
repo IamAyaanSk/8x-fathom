@@ -4,7 +4,7 @@ import {
   type GetMeetingTranscriptResponse
 } from '@repo/api-contract/v1/meeting/playback'
 import { prisma } from '@repo/db'
-import { calendarDurationSec, dateToSafeIso } from '@repo/shared-utils/date'
+import { dateToSafeIso } from '@repo/shared-utils/date'
 import {
   getMeetingFailureReason,
   getMeetingTranscriptData,
@@ -15,7 +15,13 @@ import type { NextFunction, Request, Response } from 'express'
 
 import '#src/types/express'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
-import { getMeetingPlaybackUrl } from '#src/services/meeting/index'
+import {
+  getMeetingNotes,
+  getMeetingPlaybackUrl,
+  getRecordingDurationSec,
+  MEETING_NOTES_SELECT,
+  RECORDING_DURATION_SELECT
+} from '#src/services/meeting/index'
 import { HttpError } from '#src/v1/errors/http-error'
 
 const getMeetingDetailController = async (
@@ -36,16 +42,15 @@ const getMeetingDetailController = async (
     const meeting = await prisma.meeting.findFirst({
       where: { deletedAt: null, id: meetingId, userId },
       select: {
+        ...RECORDING_DURATION_SELECT,
+        ...MEETING_NOTES_SELECT,
         id: true,
         title: true,
-        startTime: true,
-        endTime: true,
         htmlLink: true,
         baasBotId: true,
         baasStatus: true,
         baasStatusCode: true,
         processingStatus: true,
-        recordingStartedAt: true,
         summary: true,
         shareSlug: true,
         recordingR2Key: true,
@@ -68,15 +73,6 @@ const getMeetingDetailController = async (
             updatedAt: true
           }
         },
-        actionItems: {
-          orderBy: [{ timestampSec: 'asc' }, { createdAt: 'asc' }],
-          select: {
-            id: true,
-            text: true,
-            timestampSec: true,
-            completed: true
-          }
-        },
         participants: {
           orderBy: { name: 'asc' },
           select: {
@@ -94,11 +90,6 @@ const getMeetingDetailController = async (
             text: true,
             sentAt: true
           }
-        },
-        transcriptChunks: {
-          select: { endSec: true },
-          orderBy: { endSec: 'desc' },
-          take: 1
         }
       }
     })
@@ -114,11 +105,7 @@ const getMeetingDetailController = async (
       throw new HttpError(502, 'Failed to prepare recording playback')
     }
 
-    const lastChunkEndSec = meeting.transcriptChunks?.[0]?.endSec
-    const recordingDurationSec =
-      lastChunkEndSec && lastChunkEndSec > 0
-        ? lastChunkEndSec
-        : calendarDurationSec(meeting.startTime, meeting.endTime)
+    const notes = await getMeetingNotes(meeting)
 
     res.json({
       success: true,
@@ -133,7 +120,7 @@ const getMeetingDetailController = async (
         failureReason: getMeetingFailureReason(meeting),
         summary: meeting.summary,
         shareSlug: meeting.shareSlug,
-        recordingDurationSec,
+        recordingDurationSec: getRecordingDurationSec(meeting),
         recordingStartedAt: dateToSafeIso(meeting.recordingStartedAt),
         recordingPlayback,
         highlights: meeting.highlights,
@@ -143,7 +130,7 @@ const getMeetingDetailController = async (
           text: entry.text,
           updatedAt: dateToSafeIso(entry.updatedAt) ?? new Date().toISOString()
         })),
-        actionItems: meeting.actionItems,
+        ...notes,
         participants: meeting.participants.filter(
           (participant) => !isParticipantBot(participant.name)
         ),

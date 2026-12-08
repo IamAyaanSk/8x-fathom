@@ -61,13 +61,6 @@ export type {
   PutMeetingScratchpadEntryRequestParams
 }
 
-// Backward-compatibility aliases
-export type PatchMeetingHighlightBody = PatchMeetingHighlightRequestBody
-export type PostMeetingHighlightBody = PostMeetingHighlightRequestBody
-export type PostMeetingSummaryGenerateBody =
-  PostMeetingSummaryGenerateRequestBody
-export type PutMeetingScratchpadEntryBody = PutMeetingScratchpadEntryRequestBody
-
 async function getMeetingsUpcoming(options: _HttpRequestOptions = {}) {
   const client = _getApiClient()
   const response = await client.get('/meetings/upcoming', options)
@@ -180,7 +173,7 @@ async function putMeetingScratchpadEntry(
 
 async function postMeetingSummaryGenerate(
   meetingId: string,
-  body: PostMeetingSummaryGenerateBody,
+  body: PostMeetingSummaryGenerateRequestBody,
   options: _HttpRequestOptions = {}
 ) {
   const client = _getApiClient()

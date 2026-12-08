@@ -24,13 +24,6 @@ function parseValidDate(
   return isNaN(date.getTime()) ? null : date
 }
 
-function parseSafeDate(
-  value: string | number | Date | null | undefined,
-  fallback = new Date()
-): Date {
-  return parseValidDate(value) ?? fallback
-}
-
 function dateToSafeIso(
   value: string | number | Date | null | undefined
 ): string | null {
@@ -38,4 +31,26 @@ function dateToSafeIso(
   return date ? date.toISOString() : null
 }
 
-export { calendarDurationSec, dateToSafeIso, parseSafeDate, parseValidDate }
+/** `value` as an ISO 8601 date-time with the time zone's offset. */
+function dateToZonedIso(value: Date, timeZone: string): string {
+  return (
+    DateTime.fromJSDate(value, { zone: timeZone }).toISO({
+      suppressMilliseconds: true
+    }) ?? value.toISOString()
+  )
+}
+
+/** `value`'s calendar day in the time zone, as `Monday, 2026-12-07`. */
+function dateToZonedDayLabel(value: Date, timeZone: string): string {
+  return DateTime.fromJSDate(value, { zone: timeZone }).toFormat(
+    'cccc, yyyy-MM-dd'
+  )
+}
+
+export {
+  calendarDurationSec,
+  dateToSafeIso,
+  dateToZonedDayLabel,
+  dateToZonedIso,
+  parseValidDate
+}

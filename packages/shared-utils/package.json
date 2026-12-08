@@ -17,12 +17,11 @@
   },
   "dependencies": {
     "@repo/shared-validations": "workspace:*",
-    "@types/luxon": "catalog:",
-    "luxon": "catalog:",
-    "zod": "catalog:"
+    "luxon": "catalog:"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
+    "@types/luxon": "catalog:",
     "@types/node": "catalog:",
     "rimraf": "catalog:",
     "typescript": "catalog:"

@@ -1,4 +1,7 @@
 import '#src/env'
+import '#src/instrumentation'
+import { shutdownAiTelemetry } from '@repo/ai/telemetry'
+import { MEETING_ASSISTANT_MAX_REQUEST_BYTES } from '@repo/api-contract/v1/meeting/assistant'
 import { isDevelopmentEnvironment } from '@repo/env'
 import { toNodeHandler } from 'better-auth/node'
 import { json } from 'body-parser'
@@ -34,6 +37,12 @@ app.all('/api/auth/*splat', toNodeHandler(auth))
 
 app.use('/api/webhooks', webhookRouter)
 
+// The assistant chat resends its whole conversation, tool results included,
+// so it gets a larger limit. The global parser skips bodies parsed here.
+app.use(
+  '/api/v1/meetings/assistant',
+  json({ limit: MEETING_ASSISTANT_MAX_REQUEST_BYTES })
+)
 app.use(json())
 app.use(cookieParser())
 
@@ -47,6 +56,18 @@ app.use('/api/v1', v1Router)
 
 app.use(errorMiddleware)
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Example app listening on port ${port}`)
 })
+
+function shutdown() {
+  // Stops new connections. Open streams end with the process.
+  server.close()
+  // Exports the spans still buffered.
+  void shutdownAiTelemetry().finally(() => {
+    process.exit(0)
+  })
+}
+
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

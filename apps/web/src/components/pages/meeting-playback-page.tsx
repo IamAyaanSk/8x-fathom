@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   Check,
   FileText,
+  ListChecks,
   Loader2,
   Share2,
   Sparkles
@@ -25,9 +26,11 @@ import { useCallback, useRef, useState } from 'react'
 import { MeetingAskFathomPanel } from '#components/meetings/meeting-ask-fathom-panel'
 import { MeetingDetailSidebar } from '#components/meetings/meeting-detail-sidebar'
 import { MeetingLivePage } from '#components/meetings/meeting-live-page'
+import { MeetingNotesPanel } from '#components/meetings/meeting-notes-panel'
 import { MeetingSummaryPanel } from '#components/meetings/meeting-summary-panel'
 import { MeetingTranscriptPanel } from '#components/meetings/meeting-transcript-panel'
 import { MeetingVideoPlayer } from '#components/meetings/meeting-video-player'
+import { useAskFathomDisabledReason } from '#hooks/use-ask-fathom-disabled-reason'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import { useNow } from '#hooks/use-now'
 import { formatMeetingDetailDate } from '#lib/format-meeting-detail-date'
@@ -35,30 +38,20 @@ import { getRecordingElapsedSec } from '#lib/recording-elapsed-sec'
 
 type MeetingPlaybackPageProps = {
   meetingId: string
+  /** Where the player starts, from the `t` search param. */
+  initialTimestampSec?: number
 }
 
-function _getAskFathomDisabledReason({
-  isDemo,
-  isReady
-}: {
-  isDemo: boolean
-  isReady: boolean
-}): string | undefined {
-  if (isDemo) {
-    return 'Fathom AI is unavailable for the demo account. Sign in with Google for complete access.'
-  }
-  if (!isReady) {
-    return 'Ask Fathom is available after this call is processed.'
-  }
-  return undefined
-}
-
-function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
+function MeetingPlaybackPage({
+  meetingId,
+  initialTimestampSec
+}: MeetingPlaybackPageProps) {
   const isDemo = useIsDemoUser()
+  const askDisabledReason = useAskFathomDisabledReason()
   const { data, isPending, isError, refetch } = useMeetingDetailQuery(meetingId)
   const enableShare = usePostMeetingShareEnableMutation()
   const nowMs = useNow(1000)
-  const [currentTimeSec, setCurrentTimeSec] = useState(0)
+  const [currentTimeSec, setCurrentTimeSec] = useState(initialTimestampSec ?? 0)
   const [copiedShare, setCopiedShare] = useState(false)
   const seekToRef = useRef<(timestampSec: number) => void>(() => undefined)
 
@@ -239,6 +232,13 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                     <span>AI Summary</span>
                   </TabsTrigger>
                   <TabsTrigger
+                    value="notes"
+                    className="data-active:text-foreground text-muted-foreground h-10 gap-1.5 px-0 text-xs font-semibold tracking-wider uppercase"
+                  >
+                    <ListChecks className="size-3.5" />
+                    <span>Notes</span>
+                  </TabsTrigger>
+                  <TabsTrigger
                     value="transcript"
                     className="data-active:text-foreground text-muted-foreground h-10 gap-1.5 px-0 text-xs font-semibold tracking-wider uppercase"
                   >
@@ -266,18 +266,24 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                         <Sparkles className="size-3.5" />
                       </span>
                       <h3 className="text-foreground text-sm font-semibold tracking-tight">
-                        Ask Fathom about this and previous calls
+                        Ask Fathom about your calls
                       </h3>
                     </div>
                     <MeetingAskFathomPanel
-                      meetingId={meeting.id}
-                      disabledReason={_getAskFathomDisabledReason({
-                        isDemo,
-                        isReady
-                      })}
+                      disabledReason={askDisabledReason}
+                      playback={{ meetingId, onSeek: handleSeek }}
                     />
                   </div>
                 </div>
+              </TabsContent>
+
+              <TabsContent value="notes" className="mt-6">
+                <MeetingNotesPanel
+                  meeting={meeting}
+                  meetingId={meetingId}
+                  currentTimeSec={currentTimeSec}
+                  onSeek={handleSeek}
+                />
               </TabsContent>
 
               <TabsContent value="transcript" className="mt-6">
@@ -301,16 +307,12 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
                     <Sparkles className="size-3.5" />
                   </span>
                   <h3 className="text-foreground text-sm font-semibold tracking-tight">
-                    Ask Fathom about this and previous calls
+                    Ask Fathom about your calls
                   </h3>
                 </div>
                 <MeetingAskFathomPanel
-                  meetingId={meeting.id}
-                  disabledReason={
-                    isDemo
-                      ? 'Fathom AI is unavailable for the demo account. Sign in with Google for complete access.'
-                      : 'Ask Fathom is not available because this call could not be processed.'
-                  }
+                  disabledReason={askDisabledReason}
+                  playback={{ meetingId, onSeek: handleSeek }}
                 />
               </div>
             </div>
@@ -320,15 +322,12 @@ function MeetingPlaybackPage({ meetingId }: MeetingPlaybackPageProps) {
         <div className="flex flex-col gap-6 lg:sticky lg:top-20">
           <MeetingVideoPlayer
             meeting={meeting}
+            initialTimeSec={initialTimestampSec}
             onSeekReady={handleSeekReady}
             onTimeUpdate={setCurrentTimeSec}
           />
 
-          <MeetingDetailSidebar
-            meeting={meeting}
-            meetingId={meetingId}
-            onSeek={handleSeek}
-          />
+          <MeetingDetailSidebar meeting={meeting} onSeek={handleSeek} />
         </div>
       </div>
     </div>

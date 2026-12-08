@@ -12,6 +12,7 @@
     "coverage/**",
     "vendor/**",
     "test/snapshots/**",
-    "**/routeTree.gen.ts"
+    "**/routeTree.gen.ts",
+    ".claude/**"
   ]
 }

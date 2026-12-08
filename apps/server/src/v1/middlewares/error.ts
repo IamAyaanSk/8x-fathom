@@ -12,6 +12,15 @@ function errorMiddleware(
     return next(err)
   }
 
+  // body-parser rejects a body over its limit with this type.
+  if ('type' in err && err.type === 'entity.too.large') {
+    res.status(413).json({
+      success: false,
+      message: 'Request body is too large'
+    })
+    return
+  }
+
   if (err instanceof HttpError) {
     res.status(err.statusCode).json({
       success: false,

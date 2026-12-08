@@ -1,8 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@300..700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/hanken-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
 
 @source "../components/**/*.{ts,tsx}";
 @source "../hooks/**/*.{ts,tsx}";
@@ -52,9 +52,9 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --default-font-family: var(--font-sans);
   --font-heading: var(--font-sans);
-  --font-sans: Antic, ui-sans-serif, sans-serif, system-ui;
-  --font-mono: JetBrains Mono, Courier New, monospace;
-  --font-serif: Signifier, Georgia, serif;
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-serif: Georgia, serif;
   --radius: 0.35rem;
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -117,9 +117,6 @@
   --sidebar-border: oklch(0.9251 0.0071 88.645);
   --sidebar-ring: oklch(0.6333 0.0309 154.9039);
   --destructive-foreground: oklch(1 0 0);
-  --font-sans: Antic, ui-sans-serif, sans-serif, system-ui;
-  --font-serif: Signifier, Georgia, serif;
-  --font-mono: JetBrains Mono, Courier New, monospace;
   --shadow-color: #1a1f2e;
   --shadow-opacity: 0.04;
   --shadow-blur: 2px;
@@ -187,9 +184,6 @@
   --sidebar-ring: oklch(0.6333 0.0309 154.9039);
   --destructive-foreground: oklch(1 0 0);
   --radius: 0.35rem;
-  --font-sans: Antic, ui-sans-serif, sans-serif, system-ui;
-  --font-serif: Signifier, Georgia, serif;
-  --font-mono: JetBrains Mono, Courier New, monospace;
   --shadow-color: #000000;
   --shadow-opacity: 0.04;
   --shadow-blur: 2px;
@@ -222,11 +216,9 @@
   }
   html {
     @apply font-sans;
-    font-family: var(--font-sans);
   }
   body {
     @apply bg-background text-foreground font-sans;
-    font-family: var(--font-sans);
     letter-spacing: var(--tracking-normal);
   }
   button:not(:disabled),

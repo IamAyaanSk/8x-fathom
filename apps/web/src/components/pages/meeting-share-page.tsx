@@ -7,9 +7,10 @@ import {
   TabsTrigger
 } from '@repo/ui-web/components/tabs'
 import { Link } from '@tanstack/react-router'
-import { FileText, Loader2, Sparkles } from 'lucide-react'
+import { FileText, ListChecks, Loader2, Sparkles } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 
+import { MeetingNotesPanel } from '#components/meetings/meeting-notes-panel'
 import { MeetingShareSidebar } from '#components/meetings/meeting-share-sidebar'
 import { MeetingSummaryPanel } from '#components/meetings/meeting-summary-panel'
 import { MeetingTranscriptPanel } from '#components/meetings/meeting-transcript-panel'
@@ -115,6 +116,13 @@ function MeetingSharePage({ shareSlug }: MeetingSharePageProps) {
                   <span>AI Summary</span>
                 </TabsTrigger>
                 <TabsTrigger
+                  value="notes"
+                  className="data-active:text-foreground text-muted-foreground h-10 gap-1.5 px-0 text-xs font-semibold tracking-wider uppercase"
+                >
+                  <ListChecks className="size-3.5" />
+                  <span>Notes</span>
+                </TabsTrigger>
+                <TabsTrigger
                   value="transcript"
                   className="data-active:text-foreground text-muted-foreground h-10 gap-1.5 px-0 text-xs font-semibold tracking-wider uppercase"
                 >
@@ -129,6 +137,13 @@ function MeetingSharePage({ shareSlug }: MeetingSharePageProps) {
                 meeting={meeting}
                 canRecreateSummary={false}
                 readOnly
+              />
+            </TabsContent>
+
+            <TabsContent value="notes" className="mt-6">
+              <MeetingNotesPanel
+                meeting={meeting}
+                currentTimeSec={currentTimeSec}
                 onSeek={handleSeek}
               />
             </TabsContent>

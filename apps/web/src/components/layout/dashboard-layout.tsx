@@ -1,5 +1,4 @@
 import { useCalendarStatusQuery } from '@repo/api-client/v1/calendar/hooks'
-import { useMeetingsCompletedQuery } from '@repo/api-client/v1/meetings/hooks'
 import { Button } from '@repo/ui-web/components/button'
 import {
   SidebarInset,
@@ -13,6 +12,8 @@ import type { ReactNode } from 'react'
 import { AppSidebar } from '#components/layout/app-sidebar'
 import { CalendarSyncButton } from '#components/meetings/calendar-sync-button'
 import { MeetingAskFathomSheet } from '#components/meetings/meeting-ask-fathom-sheet'
+import { MeetingAssistantChatProvider } from '#components/meetings/meeting-assistant-chat-provider'
+import { useAskFathomDisabledReason } from '#hooks/use-ask-fathom-disabled-reason'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import { isDemoUser } from '#lib/demo'
 
@@ -33,22 +34,7 @@ function DashboardHeader() {
   const { data: statusData } = useCalendarStatusQuery()
   const connected = statusData?.success === true && statusData.data.connected
 
-  const { data: completedData, isPending: completedPending } =
-    useMeetingsCompletedQuery({ enabled: connected === true || isDemo })
-
-  const past =
-    completedData?.success === true ? completedData.data.meetings : []
-  const hasReadyCalls = past.some((m) => m.uiPhase === 'ready')
-
-  const askDisabledReason = isDemo
-    ? 'Demo account: sign in with Google for complete access.'
-    : !connected
-      ? 'Connect your calendar first'
-      : completedPending
-        ? 'AI is available after calls load.'
-        : hasReadyCalls
-          ? undefined
-          : 'AI is available after at least one call is processed.'
+  const askDisabledReason = useAskFathomDisabledReason()
 
   const isMeetingDetail =
     location.pathname.startsWith('/meetings/') &&
@@ -135,24 +121,26 @@ function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const isDemo = isDemoUser(user.email)
 
   return (
-    <SidebarProvider>
-      <AppSidebar user={user} />
-      <SidebarInset>
-        {isDemo ? (
-          <div className="bg-demo/15 border-demo/30 text-demo-foreground flex items-center justify-between border-b px-4 py-2.5 text-xs font-medium sm:px-6">
-            <div className="flex items-center gap-2">
-              <span className="bg-demo size-1.5 animate-pulse rounded-full" />
-              <span>
-                This is demo account and mutation capabilities are limited. Sign
-                up with google account for complete access.
-              </span>
+    <MeetingAssistantChatProvider>
+      <SidebarProvider>
+        <AppSidebar user={user} />
+        <SidebarInset>
+          {isDemo ? (
+            <div className="bg-demo/15 border-demo/30 text-demo-foreground flex items-center justify-between border-b px-4 py-2.5 text-xs font-medium sm:px-6">
+              <div className="flex items-center gap-2">
+                <span className="bg-demo size-1.5 animate-pulse rounded-full" />
+                <span>
+                  This is demo account and mutation capabilities are limited.
+                  Sign up with google account for complete access.
+                </span>
+              </div>
             </div>
-          </div>
-        ) : null}
-        <DashboardHeader />
-        <main className="flex flex-1 flex-col">{children}</main>
-      </SidebarInset>
-    </SidebarProvider>
+          ) : null}
+          <DashboardHeader />
+          <main className="flex flex-1 flex-col">{children}</main>
+        </SidebarInset>
+      </SidebarProvider>
+    </MeetingAssistantChatProvider>
   )
 }
 

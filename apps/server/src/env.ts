@@ -1,6 +1,11 @@
 import { loadEnvFile } from 'node:process'
 
-import { isProductionEnvironment, unsafeValidateEnv } from '@repo/env'
+import {
+  isProductionEnvironment,
+  langfuseEnvShape,
+  refineLangfuseEnv,
+  unsafeValidateEnv
+} from '@repo/env'
 import {
   numericStringSchema,
   trimmedStringWithMinLengthOneSchema
@@ -23,20 +28,20 @@ const envZodSchema = z
     MEETINGBAAS_API_KEY: trimmedStringWithMinLengthOneSchema,
     MEETINGBAAS_WEBHOOK_SECRET: trimmedStringWithMinLengthOneSchema,
     DEEPGRAM_API_KEY: trimmedStringWithMinLengthOneSchema,
-    R2_ACCOUNT_ID: trimmedStringWithMinLengthOneSchema,
     R2_ACCESS_KEY_ID: trimmedStringWithMinLengthOneSchema,
     R2_SECRET_ACCESS_KEY: trimmedStringWithMinLengthOneSchema,
     R2_BUCKET: trimmedStringWithMinLengthOneSchema,
     R2_ENDPOINT: trimmedStringWithMinLengthOneSchema,
-    OPENAI_API_KEY: trimmedStringWithMinLengthOneSchema,
     CLOUDFLARE_API_TOKEN: trimmedStringWithMinLengthOneSchema.optional(),
     CLOUDFLARE_ACCOUNT_ID: trimmedStringWithMinLengthOneSchema.optional(),
-    CLOUDFLARE_API_GATEWAY: trimmedStringWithMinLengthOneSchema.optional(),
     LM_STUDIO_BASE_URL: trimmedStringWithMinLengthOneSchema.optional(),
     LM_STUDIO_API_KEY: trimmedStringWithMinLengthOneSchema.optional(),
-    DEMO_USER_EMAIL: trimmedStringWithMinLengthOneSchema.optional()
+    DEMO_USER_EMAIL: trimmedStringWithMinLengthOneSchema.optional(),
+    ...langfuseEnvShape
   })
   .superRefine((data, ctx) => {
+    refineLangfuseEnv(data, ctx)
+
     if (isProductionEnvironment(data.NODE_ENV)) {
       if (!data.CLOUDFLARE_API_TOKEN) {
         ctx.addIssue({
@@ -49,13 +54,6 @@ const envZodSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['CLOUDFLARE_ACCOUNT_ID'],
-          message: 'Required when NODE_ENV is production'
-        })
-      }
-      if (!data.CLOUDFLARE_API_GATEWAY) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['CLOUDFLARE_API_GATEWAY'],
           message: 'Required when NODE_ENV is production'
         })
       }

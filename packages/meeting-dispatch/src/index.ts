@@ -16,4 +16,3 @@ export {
   getBotArtifacts,
   type MeetingBaasClient
 } from './meeting-baas-client.js'
-export { MEETING_BAAS_WEBHOOK_PATH } from './constants.js'

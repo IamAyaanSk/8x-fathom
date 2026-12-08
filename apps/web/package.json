@@ -18,7 +18,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "start": "vite preview",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsc -b",
     "clean": "rimraf dist node_modules/.tmp"
   },
   "dependencies": {
@@ -37,10 +37,9 @@
     "axios": "catalog:",
     "better-auth": "catalog:",
     "lucide-react": "catalog:",
-    "luxon": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-markdown": "catalog:",
+    "streamdown": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -50,7 +49,6 @@
     "@tailwindcss/vite": "catalog:",
     "@tanstack/router-plugin": "catalog:",
     "@types/babel__core": "^7.20.5",
-    "@types/luxon": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

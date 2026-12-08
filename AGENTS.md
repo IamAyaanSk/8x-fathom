@@ -1,6 +1,6 @@
 # AGENTS.md
 
-8x Fathom: an AI meeting notetaker. Calendar-driven bots record meetings; the app serves playback, AI summaries, action items and RAG Q&A. pnpm + Turborepo monorepo: `apps/{web,server,worker}`, shared `packages/*`.
+8x Fathom: an AI meeting notetaker. Calendar-driven bots record meetings; the app serves playback, AI summaries, action items and a Q&A assistant over the notes and transcripts. pnpm + Turborepo monorepo: `apps/{web,server,worker}`, shared `packages/*`.
 
 ## Read on demand
 
@@ -9,6 +9,7 @@
 | System, stack, packages, meeting lifecycle | [docs/architecture.md](docs/architecture.md) |
 | Code rules, adding an endpoint             | [docs/conventions.md](docs/conventions.md)   |
 | Why things are the way they are            | [docs/decisions/](docs/decisions/README.md)  |
+| Known weak spots to revisit if they break  | [docs/known-issues.md](docs/known-issues.md) |
 | Setup and env                              | [README.md](README.md)                       |
 
 ## Commands

@@ -13,7 +13,7 @@ interface ValidateEnvProps<T> {
  * immediately terminate application startup.
  *
  * @param schema - The Zod schema describing the expected environment variables.
- * @param env - The environment object to valiurbo rudate (typically `process.env`).
+ * @param env - The environment object to validate (typically `process.env`).
  * @returns The validated and strongly typed environment object.
  * @throws {z4.$ZodError} If the environment does not satisfy the schema.
  */
@@ -50,20 +50,10 @@ function isProductionEnvironment(envVar: NODE_ENVIRONMENT): boolean {
   return envVar === 'production'
 }
 
-/**
- * Returns `true` if the provided environment is `test`.
- *
- *
- * @param envVar - The current Node.js environment.
- * @returns Whether the environment is `test`.
- */
-function isTestEnvironment(envVar: NODE_ENVIRONMENT): boolean {
-  return envVar === 'test'
-}
-
+export { unsafeValidateEnv, isDevelopmentEnvironment, isProductionEnvironment }
 export {
-  unsafeValidateEnv,
-  isDevelopmentEnvironment,
-  isProductionEnvironment,
-  isTestEnvironment
-}
+  langfuseEnvShape,
+  refineLangfuseEnv,
+  getLangfuseCredentials,
+  type LangfuseEnv
+} from './langfuse.js'

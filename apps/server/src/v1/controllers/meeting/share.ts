@@ -7,7 +7,6 @@ import {
   type PostMeetingShareEnableResponse
 } from '@repo/api-contract/v1/meeting/share'
 import { prisma } from '@repo/db'
-import { calendarDurationSec } from '@repo/shared-utils/date'
 import {
   getMeetingTranscriptData,
   isParticipantBot
@@ -18,7 +17,11 @@ import '#src/types/express'
 import { getR2ObjectUtf8 } from '#src/r2-storage'
 import {
   createMeetingShareSlug,
-  getMeetingPlaybackUrl
+  getMeetingNotes,
+  getMeetingPlaybackUrl,
+  getRecordingDurationSec,
+  MEETING_NOTES_SELECT,
+  RECORDING_DURATION_SELECT
 } from '#src/services/meeting/index'
 import { HttpError } from '#src/v1/errors/http-error'
 
@@ -40,9 +43,9 @@ const getMeetingShareDetailController = async (
     const meeting = await prisma.meeting.findUnique({
       where: { deletedAt: null, shareSlug, processingStatus: 'ready' },
       select: {
+        ...RECORDING_DURATION_SELECT,
+        ...MEETING_NOTES_SELECT,
         title: true,
-        startTime: true,
-        endTime: true,
         processingStatus: true,
         summary: true,
         recordingR2Key: true,
@@ -56,15 +59,6 @@ const getMeetingShareDetailController = async (
             note: true
           }
         },
-        actionItems: {
-          orderBy: [{ timestampSec: 'asc' }, { createdAt: 'asc' }],
-          select: {
-            id: true,
-            text: true,
-            timestampSec: true,
-            completed: true
-          }
-        },
         participants: {
           orderBy: { name: 'asc' },
           select: {
@@ -73,11 +67,6 @@ const getMeetingShareDetailController = async (
             displayName: true,
             profilePicture: true
           }
-        },
-        transcriptChunks: {
-          select: { endSec: true },
-          orderBy: { endSec: 'desc' },
-          take: 1
         }
       }
     })
@@ -93,11 +82,7 @@ const getMeetingShareDetailController = async (
       throw new HttpError(502, 'Failed to prepare recording playback')
     }
 
-    const lastChunkEndSec = meeting.transcriptChunks?.[0]?.endSec
-    const recordingDurationSec =
-      lastChunkEndSec && lastChunkEndSec > 0
-        ? lastChunkEndSec
-        : calendarDurationSec(meeting.startTime, meeting.endTime)
+    const notes = await getMeetingNotes(meeting)
 
     res.json({
       success: true,
@@ -107,10 +92,10 @@ const getMeetingShareDetailController = async (
         startTime: meeting.startTime.toISOString(),
         endTime: meeting.endTime.toISOString(),
         summary: meeting.summary,
-        recordingDurationSec,
+        recordingDurationSec: getRecordingDurationSec(meeting),
         recordingPlayback,
         highlights: meeting.highlights,
-        actionItems: meeting.actionItems,
+        ...notes,
         participants: meeting.participants.filter(
           (participant) => !isParticipantBot(participant.name)
         )

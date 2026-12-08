@@ -7,7 +7,6 @@ import {
 } from '@repo/api-contract/v1/meeting/index'
 import { type Prisma, prisma } from '@repo/db'
 import { dispatchBotForMeeting, DispatchError } from '@repo/meeting-dispatch'
-import { calendarDurationSec } from '@repo/shared-utils/date'
 import {
   getMeetingFailureReason,
   getMeetingUiStatus
@@ -20,6 +19,10 @@ import '#src/types/express'
 import { env } from '#src/env'
 import { isDemoUserEmail } from '#src/services/demo/index'
 import { CALENDAR_SYNC_WINDOW_DAYS } from '#src/services/google-calendar/constants'
+import {
+  getRecordingDurationSec,
+  RECORDING_DURATION_SELECT
+} from '#src/services/meeting/index'
 import { HttpError } from '#src/v1/errors/http-error'
 
 const _meetingListSelect = {
@@ -151,40 +154,12 @@ const getMeetingsCompletedController = async (
         ]
       },
       orderBy: { startTime: 'desc' },
-      select: {
-        ..._meetingListSelect,
-        artifactsImportedAt: true,
-        transcriptChunks: {
-          select: { endSec: true },
-          orderBy: { endSec: 'desc' },
-          take: 1
-        }
-      }
+      select: { ..._meetingListSelect, ...RECORDING_DURATION_SELECT }
     })
 
-    const meetings = rows.map((row) => {
-      const lastChunkEndSec = row.transcriptChunks?.[0]?.endSec
-      let recordingDurationSec: number | null = null
-
-      if (lastChunkEndSec && lastChunkEndSec > 0) {
-        recordingDurationSec = lastChunkEndSec
-      } else if (row.recordingStartedAt && row.artifactsImportedAt) {
-        const diff = Math.floor(
-          (row.artifactsImportedAt.getTime() -
-            row.recordingStartedAt.getTime()) /
-            1000
-        )
-        if (diff > 0) {
-          recordingDurationSec = diff
-        }
-      }
-
-      if (!recordingDurationSec) {
-        recordingDurationSec = calendarDurationSec(row.startTime, row.endTime)
-      }
-
-      return _toMeetingListItem(row, recordingDurationSec)
-    })
+    const meetings = rows.map((row) =>
+      _toMeetingListItem(row, getRecordingDurationSec(row))
+    )
 
     res.json({
       success: true,

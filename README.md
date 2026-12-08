@@ -78,7 +78,7 @@ Inspired by [fathom.ai](https://fathom.ai) and built from scratch as a productio
 
 ## Engineering highlights
 
-The parts of the system that took the most thought:
+The parts of the system that took the most thought (🤞 U can go through ADR as they cover the decision and why I took it):
 
 - **Postgres as the job queue.** There is no Redis or queue service. Meeting rows carry their own state, and workers claim them with `FOR UPDATE SKIP LOCKED` plus a lease, so more than one worker can run without doing the same job twice, and a crashed worker's job is picked up again once its lease expires. ([ADR 0004](docs/decisions/0004-postgres-as-queue.md), [ADR 0010](docs/decisions/0010-bot-dispatch-lease.md))
 - **A strict meeting state machine.** Every transition is a single conditional write, so late or duplicate webhooks cannot move a meeting backwards. Import and AI processing retry with backoff up to 7 times and keep the last error. ([ADR 0013](docs/decisions/0013-meeting-state-machine.md))
@@ -87,7 +87,7 @@ The parts of the system that took the most thought:
 - **Hybrid retrieval for the assistant.** Vector similarity over section summaries and Postgres full-text search over transcript turns, chosen by the agent itself through tool calls. ([ADR 0018](docs/decisions/0018-meeting-assistant-tools.md))
 - **Cost-aware model choice.** Cloudflare Workers AI in production, at about **$0.02 for an hour-long meeting**, and LM Studio locally so development costs nothing. Every AI call has an output token budget. ([ADR 0026](docs/decisions/0026-ai-output-budgets.md), [ADR 0027](docs/decisions/0027-glm-5-3-flash-in-production.md))
 - **End-to-end type safety.** API shapes are defined once as Zod schemas in `api-contract` and shared by the server and a typed client with TanStack Query hooks. Strict TypeScript with no `any`, and environment variables validated at startup.
-- **Decisions are written down.** 27 Architecture Decision Records explain why the system is built this way, and a [known issues](docs/known-issues.md) list names the weak spots and how to fix them.
+- **Decisions are written down.** 27 Architecture Decision Records explain why the system is built this way, and a [known issues](docs/known-issues.md) list names the weak spots and how to fix them. (😛 Yeah there are some known weak spots and I will revisit them in future. Currently this project is in very early stage and solely tested and improved by me)
 
 ---
 

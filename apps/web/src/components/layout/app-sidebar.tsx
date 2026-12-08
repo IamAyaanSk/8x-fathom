@@ -21,8 +21,9 @@ import {
 } from '@repo/ui-web/components/sidebar'
 import { cn } from '@repo/ui-web/lib/utils'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { CalendarDays, LogOut, Radio, Video, Waves } from 'lucide-react'
+import { CalendarDays, LogOut, Radio, Video } from 'lucide-react'
 
+import { BrandMark } from '#components/layout/brand-mark'
 import { MadeWithLoveByAyaan } from '#components/layout/made-with-love-by-ayaan'
 import { authClient } from '#lib/auth-client'
 import { isDemoUser } from '#lib/demo'
@@ -100,20 +101,10 @@ function AppSidebar({ user }: AppSidebarProps) {
       <SidebarHeader>
         <Link
           to="/meetings/upcoming"
-          className="hover:bg-sidebar-accent flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors"
+          className="hover:bg-sidebar-accent text-sidebar-foreground block rounded-lg px-2 py-1.5 transition-colors"
           onClick={handleLinkClick}
         >
-          <div className="bg-primary/10 text-primary border-primary/20 flex size-8 shrink-0 items-center justify-center rounded-lg border">
-            <Waves className="size-4.5" strokeWidth={2.5} />
-          </div>
-          <div className="flex min-w-0 flex-col">
-            <span className="text-sidebar-foreground truncate font-sans text-sm font-bold tracking-wide">
-              8X FATHOM
-            </span>
-            <span className="text-muted-foreground font-mono text-[10px] tracking-wider uppercase">
-              AI Meeting Assistant
-            </span>
-          </div>
+          <BrandMark tagline="AI Meeting Assistant" />
         </Link>
       </SidebarHeader>
 

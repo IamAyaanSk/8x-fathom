@@ -13,7 +13,7 @@ const SCREENSHOTS = {
   },
   liveCall: { src: '/landing/live-call.webp', width: 833, height: 625 },
   transcript: { src: '/landing/transcript.webp', width: 1000, height: 750 },
-  askFathom: { src: '/landing/ask-fathom.webp', width: 1600, height: 1072 }
+  askFathom: { src: '/landing/ask-fathom.webp', width: 1600, height: 1122 }
 } as const
 
 type LandingScreenshotProps = {

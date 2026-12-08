@@ -1,3 +1,4 @@
+import { LandingAsk } from '#components/landing/landing-ask'
 import { LandingFeatures } from '#components/landing/landing-features'
 import { LandingFooter } from '#components/landing/landing-footer'
 import { LandingHero } from '#components/landing/landing-hero'
@@ -16,6 +17,7 @@ function LandingPage() {
       <main className="flex-1">
         <LandingHero isAuthenticated={isAuthenticated} />
         <LandingLifecycle />
+        <LandingAsk />
         <LandingShowcaseCard />
         <LandingFeatures isAuthenticated={isAuthenticated} />
       </main>

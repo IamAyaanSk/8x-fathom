@@ -1,4 +1,5 @@
 import { LandingAsk } from '#components/landing/landing-ask'
+import { LandingClosing } from '#components/landing/landing-closing'
 import { LandingFeatures } from '#components/landing/landing-features'
 import { LandingFooter } from '#components/landing/landing-footer'
 import { LandingHero } from '#components/landing/landing-hero'
@@ -18,6 +19,7 @@ function LandingPage() {
         <LandingHero isAuthenticated={isAuthenticated} />
         <LandingLifecycle />
         <LandingAsk />
+        <LandingClosing isAuthenticated={isAuthenticated} />
         <LandingShowcaseCard />
         <LandingFeatures isAuthenticated={isAuthenticated} />
       </main>

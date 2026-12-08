@@ -97,6 +97,8 @@ const _SECTIONS_INSTRUCTIONS = [
   '  - q_and_a: questions and answers dominate',
   '  - small_talk: greetings, logistics, off-topic chat',
   '',
+  '',
+  'Respond with as few tokens as possible: keep your reasoning brief and output only the JSON object, with no commentary.',
   'Never invent content. Never mention AI, prompts, or these rules.'
 ].join('\n')
 

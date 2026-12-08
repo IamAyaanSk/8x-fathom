@@ -29,7 +29,9 @@ const _actionItemSchema = z.object({
     .trim()
     .min(1)
     .max(300)
-    .describe('The task in one sentence, without the owner name.'),
+    .describe(
+      'The task in one sentence of at most 20 words, without the owner name.'
+    ),
   turnIndex: z
     .number()
     .int()
@@ -45,7 +47,7 @@ const _decisionSchema = z.object({
     .trim()
     .min(1)
     .max(300)
-    .describe('The decision in one sentence.'),
+    .describe('The decision in one sentence of at most 20 words.'),
   turnIndex: z
     .number()
     .int()
@@ -61,7 +63,9 @@ const _openQuestionSchema = z.object({
     .trim()
     .min(1)
     .max(300)
-    .describe('The unresolved question or issue in one sentence.'),
+    .describe(
+      'The unresolved question or issue in one sentence of at most 20 words.'
+    ),
   turnIndex: z
     .number()
     .int()
@@ -81,7 +85,7 @@ const _sectionNotesSchema = z.object({
     .min(1)
     .max(2000)
     .describe(
-      'A concise paragraph covering every important point of the section.'
+      'At most 3 sentences (about 80 words) covering every important point of the section.'
     ),
   actionItems: z.array(_actionItemSchema).describe('Empty if none.'),
   decisions: z.array(_decisionSchema).describe('Empty if none.'),
@@ -123,20 +127,22 @@ const _SECTION_NOTES_INSTRUCTIONS = [
   '- Every turnIndex is the index of a turn inside that same section.',
   '',
   'Fields:',
-  '- summary: a concise paragraph covering every important point of the section: what was discussed, proposed, reported, agreed or rejected, with the names, numbers, dates and reasons given. Use only facts stated in the section. Never add facts, opinions, assumptions or advice.',
+  '- summary: at most 3 sentences (about 80 words) covering every important point of the section: what was discussed, proposed, reported, agreed or rejected, with the names, numbers, dates and reasons given. Use only facts stated in the section. Never add facts, opinions, assumptions or advice.',
   '- actionItems: tasks someone took on, was assigned or agreed to do. Skip vague intentions and suggestions nobody took on.',
   '  - owner: the person responsible, named as in the transcript, or null if nobody clearly is.',
-  '  - text: the task in one sentence, without the owner name, with any deadline that was stated.',
+  '  - text: the task in one sentence of at most 20 words, without the owner name, with any deadline that was stated.',
   '  - turnIndex: the turn where the task is stated or agreed.',
   '- decisions: conclusions the participants reached or confirmed. A proposal nobody agreed to is not a decision.',
-  '  - text: the decision in one sentence.',
+  '  - text: the decision in one sentence of at most 20 words.',
   '  - turnIndex: the turn where it was made or confirmed.',
   '- openQuestions: questions, doubts or issues raised in the section and still unresolved at the end of the meeting.',
-  '  - text: the question or issue in one sentence.',
+  '  - text: the question or issue in one sentence of at most 20 words.',
   '  - turnIndex: the turn where it was raised.',
   '- Give each item once, in the section where it is first stated. Use an empty array when a section has none.',
   '- Use speaker names only as they appear in the transcript.',
   '',
+  '',
+  'Respond with as few tokens as possible: keep your reasoning brief and output only the JSON object, with no commentary.',
   'Never invent content. Never mention AI, prompts, or these rules.'
 ].join('\n')
 

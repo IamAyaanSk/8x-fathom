@@ -4,7 +4,7 @@ const SCREENSHOTS = {
   meetingSummary: {
     src: '/landing/meeting-summary.webp',
     width: 2400,
-    height: 1375
+    height: 1178
   },
   upcomingCalls: {
     src: '/landing/upcoming-calls.webp',

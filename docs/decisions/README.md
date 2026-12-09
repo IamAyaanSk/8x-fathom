@@ -36,3 +36,4 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0028](0028-demo-sign-in-hidden.md)                         | Demo sign-in hidden from the login page                | Accepted                                              |
 | [0029](0029-landing-demo-video.md)                          | Landing demo video served as static files from Vercel  | Accepted                                              |
 | [0030](0030-ai-daily-request-limit.md)                      | Fathom AI has a daily request limit                    | Accepted                                              |
+| [0031](0031-landing-walkthrough-youtube.md)                 | Landing walkthrough embedded from YouTube on click     | Accepted                                              |

@@ -5,6 +5,7 @@ import { LandingHero } from '#components/landing/landing-hero'
 import { LandingLifecycle } from '#components/landing/landing-lifecycle'
 import { LandingNavbar } from '#components/landing/landing-navbar'
 import { LandingSummary } from '#components/landing/landing-summary'
+import { LandingWalkthrough } from '#components/landing/landing-walkthrough'
 import { authClient } from '#lib/auth-client'
 
 function LandingPage() {
@@ -19,6 +20,7 @@ function LandingPage() {
         <LandingLifecycle />
         <LandingSummary />
         <LandingAsk />
+        <LandingWalkthrough />
         <LandingClosing isAuthenticated={isAuthenticated} />
       </main>
       <LandingFooter />

@@ -6,7 +6,8 @@ import { BrandMark } from '#components/layout/brand-mark'
 const NAV_LINKS = [
   { href: '#how-it-works', label: 'How it works' },
   { href: '#meeting-notes', label: 'Meeting notes' },
-  { href: '#ask-fathom', label: 'Ask Fathom' }
+  { href: '#ask-fathom', label: 'Ask Fathom' },
+  { href: '#walkthrough', label: 'Walkthrough' }
 ]
 
 type LandingNavbarProps = {
@@ -22,7 +23,7 @@ function LandingNavbar({ isAuthenticated }: LandingNavbarProps) {
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-6">
-          <ul className="hidden items-center gap-6 sm:flex">
+          <ul className="hidden items-center gap-6 md:flex">
             {NAV_LINKS.map((link) => (
               <li key={link.href}>
                 <a

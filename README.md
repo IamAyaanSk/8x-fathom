@@ -4,7 +4,9 @@
 
 Inspired by [fathom.ai](https://fathom.ai) and built from scratch as a production-style, full-stack TypeScript system: calendar sync, automatic bot dispatch, a durable background pipeline, an LLM notes pipeline with retrieval, a tool-using AI assistant, and end-to-end LLM tracing.
 
-🎬 **[Watch the walkthrough](https://drive.google.com/file/d/1OPYe6P-3xtpgyYdhIc26uHsqfqFXDr-S/view)**
+[![Watch the 8x Fathom walkthrough on YouTube](https://img.youtube.com/vi/7LFHFsIpDkQ/maxresdefault.jpg)](https://www.youtube.com/watch?v=7LFHFsIpDkQ)
+
+🎬 **[Watch the walkthrough on YouTube](https://www.youtube.com/watch?v=7LFHFsIpDkQ)**
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)

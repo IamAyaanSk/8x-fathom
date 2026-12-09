@@ -5,6 +5,10 @@ import { prisma } from '@repo/db'
 import { pipeAgentUIStreamToResponse, validateUIMessages } from 'ai'
 import type { NextFunction, Request, Response } from 'express'
 
+import {
+  AI_DAILY_LIMIT_REACHED_MESSAGE,
+  claimAiRequest
+} from '#src/services/ai-usage/index'
 import { isDemoUserEmail } from '#src/services/demo/index'
 import {
   getMeetingNotes,
@@ -54,6 +58,12 @@ const postMeetingAssistantController = async (
         409,
         'No processed meetings are ready for questions yet'
       )
+    }
+
+    // Counted last, so a request rejected above does not use up a message.
+    const claimed = await claimAiRequest(userId)
+    if (!claimed) {
+      throw new HttpError(429, AI_DAILY_LIMIT_REACHED_MESSAGE)
     }
 
     const scope: MeetingAssistantScope = { userId, timeZone }

@@ -20,12 +20,14 @@ import {
   Users
 } from 'lucide-react'
 
+import { AiDailyLimitNotice } from '#components/meetings/ai-daily-limit-notice'
 import { MeetingAssistantComposer } from '#components/meetings/meeting-assistant-composer'
 import {
   MeetingAssistantMessage,
   MeetingAssistantThinking
 } from '#components/meetings/meeting-assistant-message'
 import type { MeetingAssistantNavigation } from '#components/meetings/meeting-assistant-sources'
+import { useAiDailyLimitReached } from '#hooks/use-ai-daily-limit-reached'
 import { useIsDemoUser } from '#hooks/use-is-demo'
 import { useMeetingAssistantChat } from '#hooks/use-meeting-assistant-chat'
 import {
@@ -134,6 +136,7 @@ function MeetingAskFathomPanel({
     status,
     stop
   } = useMeetingAssistantChat()
+  const dailyLimit = useAiDailyLimitReached({ enabled: !disabledReason })
 
   if (disabledReason) {
     return (
@@ -155,11 +158,13 @@ function MeetingAskFathomPanel({
   const busy = status === 'submitted' || status === 'streaming'
   // Measured only between replies: the size is checked before the next send.
   const chatFull = !busy && isMeetingAssistantChatFull(messages)
+  const limitReached = dailyLimit !== undefined
+  const canSend = !chatFull && !limitReached
   const refs = collectMeetingRefs(messages)
   const lastMessage = messages.at(-1)
 
   function ask(text: string) {
-    if (busy || chatFull) {
+    if (busy || !canSend) {
       return
     }
     void sendMessage({ text })
@@ -196,7 +201,7 @@ function MeetingAskFathomPanel({
             <MessageScrollerContent aria-busy={busy} className="gap-6 px-1">
               {messages.length === 0 ? (
                 <MessageScrollerItem className="my-auto">
-                  <EmptyState disabled={busy} onAsk={ask} />
+                  <EmptyState disabled={busy || !canSend} onAsk={ask} />
                 </MessageScrollerItem>
               ) : null}
 
@@ -222,7 +227,7 @@ function MeetingAskFathomPanel({
                       refs={refs}
                       isStreaming={busy && message === lastMessage}
                       onRegenerate={
-                        message === lastMessage && !busy
+                        message === lastMessage && !busy && !limitReached
                           ? regenerateLast
                           : undefined
                       }
@@ -239,7 +244,16 @@ function MeetingAskFathomPanel({
                 </MessageScrollerItem>
               ) : null}
 
-              {chatFull ? (
+              {dailyLimit ? (
+                <MessageScrollerItem messageId="assistant-daily-limit">
+                  <AiDailyLimitNotice
+                    limit={dailyLimit.limit}
+                    resetsAt={dailyLimit.resetsAt}
+                  />
+                </MessageScrollerItem>
+              ) : null}
+
+              {chatFull && !limitReached ? (
                 <MessageScrollerItem messageId="assistant-chat-full">
                   <div
                     role="status"
@@ -261,7 +275,7 @@ function MeetingAskFathomPanel({
                 </MessageScrollerItem>
               ) : null}
 
-              {error && !chatFull ? (
+              {error && canSend ? (
                 <MessageScrollerItem messageId="assistant-error">
                   <div
                     role="alert"
@@ -291,7 +305,7 @@ function MeetingAskFathomPanel({
 
       <MeetingAssistantComposer
         busy={busy}
-        disabled={chatFull}
+        disabled={!canSend}
         onSend={ask}
         onStop={() => {
           void stop()

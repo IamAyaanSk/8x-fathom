@@ -1,3 +1,4 @@
+import type { AiUsage } from '@repo/api-contract/v1/meeting/ai-usage'
 import { SUMMARY_TEMPLATE_GROUPS } from '@repo/shared-utils/constants'
 import { summaryTemplateLabel } from '@repo/shared-utils/summary'
 import type { SummaryTemplateId } from '@repo/shared-validations/summary'
@@ -25,6 +26,8 @@ import { Textarea } from '@repo/ui-web/components/textarea'
 import { Loader2 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 
+import { AiDailyLimitNotice } from '#components/meetings/ai-daily-limit-notice'
+
 type MeetingRecreateSummarySubmit = {
   template: SummaryTemplateId
   detail?: string
@@ -35,6 +38,8 @@ type MeetingRecreateSummaryDialogProps = {
   onOpenChange: (open: boolean) => void
   isPending: boolean
   errorMessage: string | null
+  /** Today's AI usage when the daily limit is used up: recreating is off. */
+  dailyLimit?: AiUsage
   onSubmit: (payload: MeetingRecreateSummarySubmit) => void
 }
 
@@ -43,6 +48,7 @@ function MeetingRecreateSummaryDialog({
   onOpenChange,
   isPending,
   errorMessage,
+  dailyLimit,
   onSubmit
 }: MeetingRecreateSummaryDialogProps) {
   const [templateId, setTemplateId] = useState<SummaryTemplateId>('enhanced')
@@ -57,6 +63,9 @@ function MeetingRecreateSummaryDialog({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (dailyLimit) {
+      return
+    }
     const trimmed = detail.trim()
     onSubmit({
       template: templateId,
@@ -127,7 +136,14 @@ function MeetingRecreateSummaryDialog({
               />
             </div>
 
-            {errorMessage ? (
+            {dailyLimit ? (
+              <AiDailyLimitNotice
+                limit={dailyLimit.limit}
+                resetsAt={dailyLimit.resetsAt}
+              />
+            ) : null}
+
+            {errorMessage && !dailyLimit ? (
               <p className="text-destructive text-sm" role="alert">
                 {errorMessage}
               </p>
@@ -145,7 +161,10 @@ function MeetingRecreateSummaryDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isPending}>
+            <Button
+              type="submit"
+              disabled={isPending || dailyLimit !== undefined}
+            >
               {isPending ? (
                 <>
                   <Loader2 aria-hidden className="size-4 animate-spin" />

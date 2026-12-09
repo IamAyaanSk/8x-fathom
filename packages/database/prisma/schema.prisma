@@ -21,6 +21,7 @@ model User {
 
   calendarWatch CalendarWatch?
   meetings      Meeting[]
+  aiDailyUsage  AiDailyUsage[]
 
   @@unique([email])
   @@map("user")
@@ -104,6 +105,18 @@ model CalendarWatch {
   updatedAt    DateTime @updatedAt
 
   @@map("calendar_watch")
+}
+
+/// Fathom AI requests (Ask Fathom messages and summary recreations) a user
+/// made on one UTC day (ADR 0030).
+model AiDailyUsage {
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          DateTime @db.Date
+  requestCount Int      @default(0)
+
+  @@id([userId, day])
+  @@map("ai_daily_usage")
 }
 
 model Meeting {

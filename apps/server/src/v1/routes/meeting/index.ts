@@ -7,6 +7,7 @@ import {
   postMeetingCaptureController
 } from '#src/v1/controllers/meeting/index'
 import { meetingActionItemsRouter } from '#src/v1/routes/meeting/action-items'
+import { meetingAiUsageRouter } from '#src/v1/routes/meeting/ai-usage'
 import { meetingAssistantRouter } from '#src/v1/routes/meeting/assistant'
 import { meetingHighlightsRouter } from '#src/v1/routes/meeting/highlights'
 import { meetingPlaybackRouter } from '#src/v1/routes/meeting/playback'
@@ -22,6 +23,7 @@ router.get('/live', getMeetingsLiveController)
 router.get('/completed', getMeetingsCompletedController)
 router.post('/:meetingId/capture', postMeetingCaptureController)
 
+router.use(meetingAiUsageRouter)
 router.use(meetingAssistantRouter)
 router.use(meetingActionItemsRouter)
 router.use(meetingHighlightsRouter)

@@ -20,8 +20,19 @@ type MeetingAssistantUIMessage = UIMessage<
   MeetingAssistantUITools
 >
 
-function createMeetingAssistantChat(): Chat<MeetingAssistantUIMessage> {
+type CreateMeetingAssistantChatOptions = {
+  /** Called once a request ends, however it ended: answered, stopped or failed. */
+  onSettled: () => void
+}
+
+function createMeetingAssistantChat({
+  onSettled
+}: CreateMeetingAssistantChatOptions): Chat<MeetingAssistantUIMessage> {
   return new Chat<MeetingAssistantUIMessage>({
+    // onFinish is skipped when the request fails before any reply, so a
+    // rejected request (such as the daily limit's 429) also needs onError.
+    onFinish: onSettled,
+    onError: onSettled,
     transport: new DefaultChatTransport<MeetingAssistantUIMessage>({
       api: _MEETING_ASSISTANT_API,
       // The transport adds the chat `id` and `messages` itself.

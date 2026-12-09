@@ -11,6 +11,7 @@ import {
   MeetingRecreateSummaryDialog,
   type MeetingRecreateSummarySubmit
 } from '#components/meetings/meeting-recreate-summary-dialog'
+import { useAiDailyLimitReached } from '#hooks/use-ai-daily-limit-reached'
 
 type MeetingSummaryPanelProps = {
   meeting: Pick<MeetingDetail, 'summary'> &
@@ -115,6 +116,7 @@ function MeetingSummaryPanel({
   const { displayedText, isStreaming } = useStreamedText(summary)
 
   const generateSummary = usePostMeetingSummaryGenerateMutation()
+  const dailyLimit = useAiDailyLimitReached({ enabled: canRecreateSummary })
 
   function openRecreateDialog() {
     if (!canRecreateSummary || !meetingId) {
@@ -280,6 +282,7 @@ function MeetingSummaryPanel({
         onOpenChange={setDialogOpen}
         isPending={generateSummary.isPending}
         errorMessage={generateError}
+        dailyLimit={dailyLimit}
         onSubmit={handleDialogSubmit}
       />
     </>

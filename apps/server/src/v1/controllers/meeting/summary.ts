@@ -8,6 +8,10 @@ import { prisma } from '@repo/db'
 import type { NextFunction, Request, Response } from 'express'
 
 import '#src/types/express'
+import {
+  AI_DAILY_LIMIT_REACHED_MESSAGE,
+  claimAiRequest
+} from '#src/services/ai-usage/index'
 import { isDemoUserEmail } from '#src/services/demo/index'
 import { HttpError } from '#src/v1/errors/http-error'
 
@@ -71,6 +75,12 @@ const postMeetingSummaryGenerateController = async (
     // and meetings processed before ADR 0016 have none.
     if (meeting.sections.length === 0) {
       throw new HttpError(409, 'Meeting notes are not available yet')
+    }
+
+    // Counted last, so a request rejected above does not use up a request.
+    const claimed = await claimAiRequest(userId)
+    if (!claimed) {
+      throw new HttpError(429, AI_DAILY_LIMIT_REACHED_MESSAGE)
     }
 
     const { template, detail } = bodyResult.data

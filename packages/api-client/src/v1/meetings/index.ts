@@ -3,6 +3,7 @@ import {
   type PatchMeetingActionItemsRequestParams,
   patchMeetingActionItemResponseSchema
 } from '@repo/api-contract/v1/meeting/action-items'
+import { getAiUsageResponseSchema } from '@repo/api-contract/v1/meeting/ai-usage'
 import {
   type PatchMeetingHighlightRequestBody,
   type PatchMeetingHighlightRequestParams,
@@ -188,7 +189,14 @@ async function postMeetingSummaryGenerate(
   return postMeetingSummaryGenerateResponseSchema.parse(response.data)
 }
 
+async function getAiUsage(options: _HttpRequestOptions = {}) {
+  const client = _getApiClient()
+  const response = await client.get('/meetings/ai-usage', options)
+  return getAiUsageResponseSchema.parse(response.data)
+}
+
 export {
+  getAiUsage,
   getMeetingDetail,
   getMeetingTranscript,
   getMeetingsCompleted,

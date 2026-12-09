@@ -1,4 +1,5 @@
 import type { PatchMeetingActionItemResponse } from '@repo/api-contract/v1/meeting/action-items'
+import type { GetAiUsageResponse } from '@repo/api-contract/v1/meeting/ai-usage'
 import type {
   PatchMeetingHighlightRequestBody,
   PatchMeetingHighlightRequestParams,
@@ -40,6 +41,7 @@ import {
 } from '@tanstack/react-query'
 
 import {
+  getAiUsage,
   getMeetingDetail,
   getMeetingTranscript,
   getMeetingsCompleted,
@@ -82,7 +84,8 @@ const meetingsQueryKeys = {
   highlightCreate: () =>
     [...meetingsQueryKeys.all, 'highlight-create'] as const,
   highlightPatch: () => [...meetingsQueryKeys.all, 'highlight-patch'] as const,
-  scratchpadPut: () => [...meetingsQueryKeys.all, 'scratchpad-put'] as const
+  scratchpadPut: () => [...meetingsQueryKeys.all, 'scratchpad-put'] as const,
+  aiUsage: () => [...meetingsQueryKeys.all, 'ai-usage'] as const
 } as const
 
 function _upcomingRefetchInterval(query: {
@@ -563,6 +566,20 @@ function usePostMeetingSummaryGenerateMutation(
     mutationFn: ({ meetingId, body }) =>
       postMeetingSummaryGenerate(meetingId, body),
     ...options,
+    // Every attempt that reaches the model counts against the daily AI
+    // limit, and one refused for the limit means the count is stale too.
+    onSettled: async (data, error, variables, onMutateResult, context) => {
+      await queryClient.invalidateQueries({
+        queryKey: meetingsQueryKeys.aiUsage()
+      })
+      await options?.onSettled?.(
+        data,
+        error,
+        variables,
+        onMutateResult,
+        context
+      )
+    },
     onSuccess: async (data, variables, onMutateResult, context) => {
       await queryClient.invalidateQueries({ queryKey: meetingsQueryKeys.all })
       await queryClient.invalidateQueries({
@@ -573,7 +590,30 @@ function usePostMeetingSummaryGenerateMutation(
   })
 }
 
+type UseAiUsageOptions = Omit<
+  UseQueryOptions<GetAiUsageResponse>,
+  'queryKey' | 'queryFn'
+>
+
+/**
+ * Today's Fathom AI request count (ADR 0030). Refetched after every Ask
+ * Fathom reply and summary recreation rather than polled, since only those
+ * change it.
+ */
+function aiUsageQueryOptions(options?: UseAiUsageOptions) {
+  return queryOptions({
+    queryKey: meetingsQueryKeys.aiUsage(),
+    queryFn: getAiUsage,
+    ...options
+  })
+}
+
+function useAiUsageQuery(options?: UseAiUsageOptions) {
+  return useQuery(aiUsageQueryOptions(options))
+}
+
 export {
+  aiUsageQueryOptions,
   MEETING_DETAIL_STALE_MS,
   MEETING_TRANSCRIPT_STALE_MS,
   MEETINGS_UPCOMING_CACHE_MS,
@@ -584,6 +624,7 @@ export {
   meetingsQueryKeys,
   meetingsUpcomingQueryOptions,
   useMeetingDetailQuery,
+  useAiUsageQuery,
   useMeetingTranscriptQuery,
   useMeetingsCompletedQuery,
   useMeetingsLiveQuery,

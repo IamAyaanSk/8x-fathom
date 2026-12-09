@@ -1,8 +1,8 @@
 import { buttonVariants } from '@repo/ui-web/components/button'
 
 import { LandingCta } from '#components/landing/landing-cta'
+import { LandingDemoVideo } from '#components/landing/landing-demo-video'
 import { LandingMeetingTimeline } from '#components/landing/landing-meeting-timeline'
-import { LandingScreenshot } from '#components/landing/landing-screenshot'
 
 type LandingHeroProps = {
   isAuthenticated: boolean
@@ -28,12 +28,7 @@ function LandingHero({ isAuthenticated }: LandingHeroProps) {
         </a>
       </div>
 
-      <LandingScreenshot
-        name="meetingSummary"
-        alt="A recorded call in 8x Fathom: the AI summary with key takeaways and action items beside the video, highlights and scratchpad notes"
-        priority
-        className="mt-16 sm:mt-20"
-      />
+      <LandingDemoVideo className="mt-16 sm:mt-20" />
       <div className="mt-10">
         <LandingMeetingTimeline />
       </div>

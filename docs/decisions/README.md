@@ -33,3 +33,5 @@ New record: copy [template.md](template.md) to `NNNN-kebab-title.md` (next numbe
 | [0025](0025-assistant-chat-size-limit.md)                   | The assistant chat has a size limit                    | Accepted                                              |
 | [0026](0026-ai-output-budgets.md)                           | Every AI call has an output token budget               | Accepted                                              |
 | [0027](0027-glm-5-3-flash-in-production.md)                 | GLM-5.3 Flash is the production LLM                    | Accepted                                              |
+| [0028](0028-demo-sign-in-hidden.md)                         | Demo sign-in hidden from the login page                | Accepted                                              |
+| [0029](0029-landing-demo-video.md)                          | Landing demo video served as static files from Vercel  | Accepted                                              |
